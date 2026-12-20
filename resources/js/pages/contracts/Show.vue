@@ -120,7 +120,7 @@ async function copyLink(url: string): Promise<void> {
             <dl v-else class="grid gap-3 md:grid-cols-2">
                 <div v-for="field in fields" :key="field.name">
                     <dt class="text-xs text-muted-foreground">
-                        {{ field.sample_text || field.label }}
+                        {{ field.label }}
                     </dt>
                     <dd class="text-sm">{{ field.value ?? '—' }}</dd>
                 </div>

@@ -54,9 +54,13 @@ const decisions = reactive(
             {
                 action: candidate.suggested_action,
                 name: '',
+                label: '',
             },
         ]),
-    ) as Record<string, { action: Candidate['suggested_action']; name: string }>,
+    ) as Record<
+        string,
+        { action: Candidate['suggested_action']; name: string; label: string }
+    >,
 );
 
 const partLabel = (part: string): string => {
@@ -93,9 +97,10 @@ const displayText = (text: string): string => {
         <div>
             <h1 class="text-xl font-semibold">Revisar {{ templateName }}</h1>
             <p class="text-sm text-muted-foreground">
-                Cada fragmento amarillo es un candidato. Nómbralo en inglés con
-                guion bajo, márcalo como texto fijo o ignóralo. El mismo texto
-                repetido se trata como un solo campo.
+                Cada fragmento amarillo es un candidato. Ponle un nombre visible
+                para el formulario y una clave interna en minúsculas con guion
+                bajo. También puedes marcarlo como texto fijo o ignorarlo. El
+                mismo texto repetido se trata como un solo campo.
             </p>
         </div>
 
@@ -118,7 +123,7 @@ const displayText = (text: string): string => {
                 <div
                     v-for="candidate in candidates"
                     :key="candidate.id"
-                    class="grid gap-3 rounded-xl border p-4 md:grid-cols-[1fr_180px_220px]"
+                    class="grid gap-3 rounded-xl border p-4 md:grid-cols-[1fr_160px_180px_220px]"
                 >
                     <div>
                         <p class="whitespace-pre-wrap text-sm font-medium">
@@ -147,13 +152,27 @@ const displayText = (text: string): string => {
                     </div>
 
                     <div class="grid gap-2">
-                        <Label :for="`name-${candidate.id}`">Nombre</Label>
+                        <Label :for="`name-${candidate.id}`">Clave</Label>
                         <Input
                             :id="`name-${candidate.id}`"
                             v-model="decisions[candidate.id].name"
                             :name="`decisions[${candidate.id}][name]`"
                             :disabled="decisions[candidate.id].action !== 'field'"
                             placeholder="buyer_name"
+                        />
+                    </div>
+
+                    <div class="grid gap-2">
+                        <Label :for="`label-${candidate.id}`">
+                            Nombre en el formulario
+                        </Label>
+                        <Input
+                            :id="`label-${candidate.id}`"
+                            v-model="decisions[candidate.id].label"
+                            :name="`decisions[${candidate.id}][label]`"
+                            :disabled="decisions[candidate.id].action !== 'field'"
+                            :required="decisions[candidate.id].action === 'field'"
+                            placeholder="Nombre del adquirente"
                         />
                     </div>
                 </div>

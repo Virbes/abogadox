@@ -149,7 +149,7 @@ class ContractFlowTest extends TestCase
 
         foreach ($payload['candidates'] as $candidate) {
             $decisions[$candidate['id']] = $candidate['text'] === 'Flor de María'
-                ? ['action' => 'field', 'name' => 'buyer_name']
+                ? ['action' => 'field', 'name' => 'buyer_name', 'label' => 'Nombre del adquirente']
                 : ['action' => 'fixed'];
         }
 

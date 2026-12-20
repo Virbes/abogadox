@@ -124,7 +124,7 @@ class ContractTemplateService
     }
 
     /**
-     * @param  array<string, array{action: string, name?: string|null}>  $decisions
+     * @param  array<string, array{action: string, name?: string|null, label?: string|null}>  $decisions
      */
     public function confirmDraft(string $draft, array $decisions): ContractTemplate
     {
@@ -187,9 +187,11 @@ class ContractTemplateService
                 continue;
             }
 
+            $fieldName = (string) $decision['name'];
+
             $fields[] = [
-                'name' => $decision['name'],
-                'label' => str($decision['name'])->replace('_', ' ')->headline()->toString(),
+                'name' => $fieldName,
+                'label' => $decision['label'] ?: str($fieldName)->replace('_', ' ')->headline()->toString(),
                 'type' => 'text',
                 'sample_text' => $candidate['text'],
             ];
@@ -376,8 +378,8 @@ class ContractTemplateService
 
     /**
      * @param  list<array{id: string, text: string, occurrences: int, suggested_action: string, locations: list<array{part: string, paragraph: int, runs: list<int>}>}>  $candidates
-     * @param  array<string, array{action: string, name?: string|null}>  $decisions
-     * @return array<string, array{action: string, name: string|null}>
+     * @param  array<string, array{action: string, name?: string|null, label?: string|null}>  $decisions
+     * @return array<string, array{action: string, name: string|null, label: string|null}>
      */
     private function normalizeDecisions(array $candidates, array $decisions, bool $hasExistingPlaceholders): array
     {
@@ -398,6 +400,7 @@ class ContractTemplateService
             }
 
             $name = isset($decision['name']) ? trim((string) $decision['name']) : '';
+            $label = isset($decision['label']) ? trim((string) $decision['label']) : '';
 
             if ($action === 'field') {
                 if (preg_match('/^[a-z][a-z0-9_]*$/', $name) !== 1) {
@@ -411,11 +414,13 @@ class ContractTemplateService
                 $usedNames[$name] = true;
             } else {
                 $name = '';
+                $label = '';
             }
 
             $normalized[$candidate['id']] = [
                 'action' => $action,
                 'name' => $name !== '' ? $name : null,
+                'label' => $label !== '' ? $label : null,
             ];
         }
 

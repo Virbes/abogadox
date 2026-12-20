@@ -1,0 +1,145 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ContractStatus;
+use App\Models\Contract;
+use App\Models\ContractTemplate;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Tests\Support\DocxFile;
+use Tests\TestCase;
+
+class ContractBulkTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guests_cannot_use_the_excel_flow(): void
+    {
+        $this->get(route('contracts.bulk'))->assertRedirect(route('login'));
+    }
+
+    public function test_lawyer_can_download_a_sample_spreadsheet(): void
+    {
+        $user = User::factory()->create();
+        $template = ContractTemplate::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('contracts.bulk.sample', $template))
+            ->assertOk()
+            ->assertDownload();
+    }
+
+    public function test_valid_rows_generate_contracts_and_invalid_rows_are_reported(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $docx = DocxFile::make([
+            'Cliente: ${client_name}',
+            'Inicio: ${start_date}',
+        ]);
+        $stored = 'templates/arrendamiento.docx';
+        Storage::disk('local')->put($stored, file_get_contents($docx) ?: '');
+
+        $template = ContractTemplate::factory()->create([
+            'file_path' => $stored,
+            'original_file_path' => $stored,
+            'fields' => [
+                [
+                    'name' => 'client_name',
+                    'label' => 'Nombre del cliente',
+                    'type' => 'text',
+                    'sample_text' => 'Ana Pérez',
+                ],
+                [
+                    'name' => 'start_date',
+                    'label' => 'Fecha de inicio',
+                    'type' => 'text',
+                    'sample_text' => '15 de enero de 2026',
+                ],
+            ],
+        ]);
+
+        $spreadsheet = $this->spreadsheet([
+            ['cliente', 'client_name', 'start_date'],
+            ['Ana Pérez', 'Ana Pérez', '15 de enero de 2026'],
+            ['Luis Mora', '', '1 de febrero de 2026'],
+            ['Mario Tomas', 'Mario Tomas', '20 de marzo de 2026'],
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('contracts.bulk.store'), [
+                'contract_template_id' => $template->id,
+                'file' => $spreadsheet,
+            ])
+            ->assertRedirect(route('contracts.bulk'));
+
+        $this->assertSame(2, Contract::query()->count());
+        $this->assertSame(ContractStatus::Completed, Contract::query()->first()?->status);
+
+        $generated = Contract::query()->first();
+        $this->assertNotNull($generated?->generated_file_path);
+        Storage::disk('local')->assertExists((string) $generated?->generated_file_path);
+
+        $this->actingAs($user)
+            ->get(route('contracts.bulk'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('contracts/Bulk')
+                ->has('result.created', 2)
+                ->where('result.errors.0.row', 3)
+                ->where('result.errors.0.message', 'Falta Nombre del cliente.'));
+
+        $zipResponse = $this->actingAs($user)->get(route('contracts.bulk.zip'));
+        $zipResponse->assertOk();
+
+        unlink($docx);
+    }
+
+    public function test_lawyer_can_update_field_labels(): void
+    {
+        $user = User::factory()->create();
+        $template = ContractTemplate::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('templates.fields.update', $template), [
+                'fields' => [
+                    ['name' => 'client_name', 'label' => 'Nombre del cliente'],
+                    ['name' => 'start_date', 'label' => 'Fecha de inicio'],
+                    ['name' => 'monthly_rent', 'label' => 'Renta mensual'],
+                ],
+            ])
+            ->assertRedirect(route('templates.index'));
+
+        $template->refresh();
+
+        $this->assertSame('Nombre del cliente', $template->fields[0]['label']);
+        $this->assertSame('Fecha de inicio', $template->fields[1]['label']);
+        $this->assertSame('Renta mensual', $template->fields[2]['label']);
+    }
+
+    /**
+     * @param  list<list<string>>  $rows
+     */
+    private function spreadsheet(array $rows): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx').'.xlsx';
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->getActiveSheet()->fromArray($rows);
+        (new Xlsx($spreadsheet))->save($path);
+
+        return new UploadedFile(
+            $path,
+            'contratos.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true,
+        );
+    }
+}

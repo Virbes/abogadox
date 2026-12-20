@@ -107,6 +107,7 @@ class ContractTemplateController extends Controller
             'decisions' => ['required', 'array'],
             'decisions.*.action' => ['required', 'in:field,fixed,ignore'],
             'decisions.*.name' => ['nullable', 'string', 'max:64'],
+            'decisions.*.label' => ['nullable', 'string', 'max:255'],
         ], [
             'decisions.required' => 'Revisa cada fragmento resaltado antes de guardar.',
             'decisions.*.action.required' => 'Elige qué hacer con cada fragmento resaltado.',
@@ -124,6 +125,44 @@ class ContractTemplateController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Plantilla preparada. Se guardaron '.count($template->fieldNames()).' campos.',
+        ]);
+
+        return to_route('templates.index');
+    }
+
+    public function updateFields(Request $request, ContractTemplate $template): RedirectResponse
+    {
+        $validated = $request->validate([
+            'fields' => ['required', 'array'],
+            'fields.*.name' => ['required', 'string'],
+            'fields.*.label' => ['required', 'string', 'max:255'],
+        ], [
+            'fields.*.label.required' => 'Cada campo necesita un nombre para el formulario.',
+            'fields.*.label.max' => 'El nombre del campo no puede pasar de 255 caracteres.',
+        ]);
+
+        $labels = [];
+
+        foreach ($validated['fields'] as $field) {
+            $labels[$field['name']] = trim($field['label']);
+        }
+
+        $template->update([
+            'fields' => array_map(
+                function (array $field) use ($labels): array {
+                    if (isset($labels[$field['name']]) && $labels[$field['name']] !== '') {
+                        $field['label'] = $labels[$field['name']];
+                    }
+
+                    return $field;
+                },
+                $template->fields,
+            ),
+        ]);
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Nombres de campos actualizados.',
         ]);
 
         return to_route('templates.index');

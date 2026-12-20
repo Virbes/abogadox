@@ -200,7 +200,7 @@ class YellowHighlightTemplateTest extends TestCase
 
         foreach ($payload['candidates'] as $candidate) {
             $decisions[$candidate['id']] = $candidate['text'] === 'Flor de María'
-                ? ['action' => 'field', 'name' => 'buyer_name']
+                ? ['action' => 'field', 'name' => 'buyer_name', 'label' => 'Nombre del adquirente']
                 : ['action' => 'fixed'];
         }
 
@@ -217,6 +217,7 @@ class YellowHighlightTemplateTest extends TestCase
         $template = ContractTemplate::query()->first();
         $this->assertNotNull($template);
         $this->assertSame(['buyer_name'], $template->fieldNames());
+        $this->assertSame('Nombre del adquirente', $template->fields[0]['label']);
         $this->assertSame('Flor de María', $template->fields[0]['sample_text']);
         $this->assertNotSame($template->file_path, $template->original_file_path);
         Storage::disk('local')->assertExists($template->file_path);

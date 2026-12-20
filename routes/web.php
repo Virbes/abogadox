@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ClientController;
+use App\Http\Controllers\ContractBulkController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\ContractTemplateController;
 use App\Http\Controllers\DashboardController;
@@ -19,6 +20,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('templates', [ContractTemplateController::class, 'store'])->name('templates.store');
     Route::get('templates/review/{draft}', [ContractTemplateController::class, 'review'])->name('templates.review');
     Route::post('templates/review/{draft}', [ContractTemplateController::class, 'confirm'])->name('templates.confirm');
+    Route::post('templates/{template}/fields', [ContractTemplateController::class, 'updateFields'])->name('templates.fields.update');
 
     Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
     Route::get('clients/create', [ClientController::class, 'create'])->name('clients.create');
@@ -27,6 +29,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('clients/{client}/contracts', [ContractController::class, 'store'])->name('clients.contracts.store');
 
     Route::get('contracts', [ContractController::class, 'index'])->name('contracts.index');
+    Route::get('contracts/bulk', [ContractBulkController::class, 'create'])->name('contracts.bulk');
+    Route::post('contracts/bulk', [ContractBulkController::class, 'store'])->name('contracts.bulk.store');
+    Route::get('contracts/bulk/zip', [ContractBulkController::class, 'zip'])->name('contracts.bulk.zip');
+    Route::get('contracts/bulk/sample/{template}', [ContractBulkController::class, 'sample'])->name('contracts.bulk.sample');
     Route::get('contracts/{contract}', [ContractController::class, 'show'])->name('contracts.show');
     Route::post('contracts/{contract}/link', [ContractController::class, 'refreshLink'])->name('contracts.link');
     Route::get('contracts/{contract}/download', [ContractController::class, 'download'])->name('contracts.download');

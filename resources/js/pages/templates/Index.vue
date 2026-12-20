@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { index as templatesIndex, store } from '@/routes/templates';
+import { update as updateFields } from '@/routes/templates/fields';
 
 defineOptions({
     layout: {
@@ -30,12 +31,6 @@ defineProps<{
         created_at: string | null;
     }>;
 }>();
-
-const typeLabel: Record<string, string> = {
-    date: 'Fecha',
-    currency: 'Moneda',
-    text: 'Texto',
-};
 </script>
 
 <template>
@@ -85,14 +80,47 @@ const typeLabel: Record<string, string> = {
                         template.created_at
                     }}</span>
                 </div>
-                <ul class="grid gap-1 text-sm md:grid-cols-2">
-                    <li v-for="field in template.fields" :key="field.name">
-                        {{ field.name }}
-                        <span class="text-muted-foreground">
-                            · {{ typeLabel[field.type] ?? field.type }}
-                        </span>
-                    </li>
-                </ul>
+                <Form
+                    v-bind="updateFields.form(template.id)"
+                    class="space-y-3"
+                    v-slot="{ errors, processing }"
+                >
+                    <div
+                        v-for="(field, index) in template.fields"
+                        :key="field.name"
+                        class="grid gap-2 md:grid-cols-[180px_1fr]"
+                    >
+                        <div>
+                            <p class="text-sm font-medium">{{ field.name }}</p>
+                            <p
+                                v-if="field.sample_text"
+                                class="text-xs text-muted-foreground"
+                            >
+                                {{ field.sample_text }}
+                            </p>
+                        </div>
+                        <div class="grid gap-1">
+                            <input
+                                type="hidden"
+                                :name="`fields[${index}][name]`"
+                                :value="field.name"
+                            />
+                            <Label :for="`label-${template.id}-${field.name}`">
+                                Nombre en el formulario
+                            </Label>
+                            <Input
+                                :id="`label-${template.id}-${field.name}`"
+                                :name="`fields[${index}][label]`"
+                                :default-value="field.label"
+                                required
+                            />
+                        </div>
+                    </div>
+                    <InputError :message="errors.fields" />
+                    <Button type="submit" :disabled="processing">
+                        Guardar nombres
+                    </Button>
+                </Form>
             </div>
         </div>
     </div>

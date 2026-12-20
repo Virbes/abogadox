@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Badge } from '@/components/ui/badge';
-import { index as contractsIndex, show } from '@/routes/contracts';
+import { Button } from '@/components/ui/button';
+import { bulk, index as contractsIndex, show } from '@/routes/contracts';
 
 defineOptions({
     layout: {
@@ -35,12 +36,17 @@ const statusLabel: Record<string, string> = {
     <Head title="Contratos" />
 
     <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <div>
-            <h1 class="text-xl font-semibold">Contratos</h1>
-            <p class="text-sm text-muted-foreground">
-                Revisa el estado y abre el detalle para copiar el enlace o
-                descargar el documento.
-            </p>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h1 class="text-xl font-semibold">Contratos</h1>
+                <p class="text-sm text-muted-foreground">
+                    Revisa el estado y abre el detalle para copiar el enlace o
+                    descargar el documento.
+                </p>
+            </div>
+            <Button as-child>
+                <Link :href="bulk()">Generar desde Excel</Link>
+            </Button>
         </div>
 
         <div v-if="contracts.length === 0" class="text-sm text-muted-foreground">

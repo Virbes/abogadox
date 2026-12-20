@@ -31,9 +31,13 @@ defineProps<{
             v-slot="{ errors, processing }"
         >
             <div v-for="field in fields" :key="field.name" class="grid gap-2">
-                <Label :for="field.name">{{
-                    field.sample_text || field.label
-                }}</Label>
+                <Label :for="field.name">{{ field.label }}</Label>
+                <p
+                    v-if="field.sample_text"
+                    class="text-xs text-muted-foreground"
+                >
+                    Ejemplo: {{ field.sample_text }}
+                </p>
                 <textarea
                     :id="field.name"
                     :name="`data[${field.name}]`"
