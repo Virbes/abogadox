@@ -1,0 +1,55 @@
+# Control de versiones
+.git
+.gitignore
+.gitattributes
+.github
+
+# Dependencias (se instalan dentro de la imagen)
+vendor
+node_modules
+
+# Secretos y config local (NUNCA dentro de la imagen)
+.env
+.env.*
+!.env.example
+
+# Generados / temporales
+public/build
+public/hot
+public/storage
+public/fonts-manifest.dev.json
+bootstrap/ssr
+bootstrap/cache/*.php
+storage/logs/*
+storage/pail
+storage/*.key
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+resources/js/actions
+resources/js/routes
+resources/js/wayfinder
+.phpunit.cache
+.phpunit.result.cache
+
+# Respaldos y dumps
+backups
+*.sql
+*.sql.gz
+
+# IDE, agentes y SO
+.idea
+.vscode
+.fleet
+.zed
+.claude
+.cursor
+.agents
+.DS_Store
+Thumbs.db
+
+# Docker y documentación
+Dockerfile
+docker-compose*.yml
+.dockerignore
+docs

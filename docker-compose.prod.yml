@@ -1,0 +1,96 @@
+# PRODUCCIÓN — abogadox (subdominio de sureon.mx)
+#
+#   Internet ─► Caddy (stack "edge", 80/443) ─► web (Nginx) ─► app (PHP-FPM) ─► db (MySQL 8.4)
+#                                                           └─► queue / scheduler
+#
+# Ningún servicio publica puertos a internet: solo Caddy (docker-compose.edge.yml).
+name: abogadox-prod
+
+x-app-common: &app-common
+  image: abogadox/app:latest
+  restart: unless-stopped
+  volumes:
+    - ./.env:/var/www/html/.env:ro           # Configuración y secretos (no están en la imagen)
+    - storage:/var/www/html/storage          # Logs, uploads, sesiones/caché de archivos
+  depends_on:
+    db:
+      condition: service_healthy
+  networks:
+    - internal
+
+services:
+  app:
+    <<: *app-common
+    build:
+      context: .
+      target: prod
+      args:
+        UID: ${DOCKER_UID:-1000}
+        GID: ${DOCKER_GID:-1000}
+    networks:
+      internal:
+        aliases:
+          - abogadox-app                     # Nombre único (lo usa docker/nginx/default.conf)
+
+  queue:
+    <<: *app-common
+    command: php artisan queue:work --tries=3 --timeout=90 --sleep=3
+    pull_policy: never
+
+  scheduler:
+    <<: *app-common
+    command: php artisan schedule:work
+    pull_policy: never
+
+  web:
+    image: abogadox/web:latest
+    build:
+      context: .
+      target: web
+      args:
+        UID: ${DOCKER_UID:-1000}
+        GID: ${DOCKER_GID:-1000}
+    restart: unless-stopped
+    volumes:
+      - storage:/var/www/html/storage:ro     # Sirve storage/app/public en /storage
+    depends_on:
+      - app
+    networks:
+      internal:
+      edge:
+        aliases:
+          - abogadox-web                     # Caddy hace reverse_proxy a abogadox-web:80
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      TZ: America/Mexico_City
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/zz-abogadox.cnf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    ports:
+      # SOLO localhost del VPS: para conectarte con un túnel SSH (TablePlus, Workbench...).
+      # MySQL NUNCA queda expuesto a internet.
+      - "127.0.0.1:${DB_FORWARD_PORT:-33061}:3306"
+    networks:
+      - internal
+
+networks:
+  internal:
+  edge:
+    external: true      # Red compartida con Caddy (se crea con: make edge-network)
+
+volumes:
+  db_data:              # ⚠️ Datos de MySQL. NUNCA uses "down -v" en producción.
+  storage:              # ⚠️ Archivos subidos por los usuarios.
