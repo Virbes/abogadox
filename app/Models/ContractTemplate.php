@@ -8,7 +8,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'file_path', 'placeholders'])]
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $file_path
+ * @property string|null $original_file_path
+ * @property list<array{name: string, label: string, type: string, sample_text: string|null}> $fields
+ */
+#[Fillable(['name', 'file_path', 'original_file_path', 'fields'])]
 class ContractTemplate extends Model
 {
     /** @use HasFactory<ContractTemplateFactory> */
@@ -20,7 +27,7 @@ class ContractTemplate extends Model
     protected function casts(): array
     {
         return [
-            'placeholders' => 'array',
+            'fields' => 'array',
         ];
     }
 
@@ -30,5 +37,16 @@ class ContractTemplate extends Model
     public function contracts(): HasMany
     {
         return $this->hasMany(Contract::class);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function fieldNames(): array
+    {
+        return array_map(
+            fn (array $field): string => $field['name'],
+            $this->fields ?? [],
+        );
     }
 }

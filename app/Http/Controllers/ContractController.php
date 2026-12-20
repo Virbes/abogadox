@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ContractStatus;
+use App\Models\Client;
+use App\Models\Contract;
+use App\Models\FormRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ContractController extends Controller
+{
+    public function index(): Response
+    {
+        $contracts = Contract::query()
+            ->with(['client', 'template'])
+            ->latest()
+            ->get()
+            ->map(fn (Contract $contract): array => [
+                'id' => $contract->id,
+                'status' => $contract->status->value,
+                'client_name' => $contract->client->name,
+                'template_name' => $contract->template->name,
+                'created_at' => $contract->created_at?->format('d/m/Y'),
+            ]);
+
+        return Inertia::render('contracts/Index', [
+            'contracts' => $contracts,
+        ]);
+    }
+
+    public function store(Request $request, Client $client): RedirectResponse
+    {
+        $validated = $request->validate([
+            'contract_template_id' => ['required', 'exists:contract_templates,id'],
+        ], [
+            'contract_template_id.required' => 'Debes elegir una plantilla.',
+            'contract_template_id.exists' => 'La plantilla seleccionada no existe.',
+        ]);
+
+        $contract = Contract::query()->create([
+            'client_id' => $client->id,
+            'contract_template_id' => $validated['contract_template_id'],
+            'data' => [],
+            'status' => ContractStatus::PendingClient,
+        ]);
+
+        $this->createFormRequest($contract);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Contrato creado. Comparte el enlace con el cliente.']);
+
+        return to_route('contracts.show', $contract);
+    }
+
+    public function show(Contract $contract): Response
+    {
+        $contract->load(['client', 'template', 'formRequests']);
+
+        $latestFormRequest = $contract->formRequests->sortByDesc('id')->first();
+        $fields = collect($contract->template->fields)->map(function (array $field) use ($contract): array {
+            $raw = $contract->data[$field['name']] ?? null;
+            $value = $raw === null || $raw === '' ? null : trim((string) $raw);
+
+            return [
+                'name' => $field['name'],
+                'label' => $field['label'],
+                'sample_text' => $field['sample_text'] ?? null,
+                'value' => $value,
+            ];
+        });
+
+        return Inertia::render('contracts/Show', [
+            'contract' => [
+                'id' => $contract->id,
+                'status' => $contract->status->value,
+                'client' => [
+                    'id' => $contract->client->id,
+                    'name' => $contract->client->name,
+                ],
+                'template_name' => $contract->template->name,
+                'can_download' => filled($contract->generated_file_path),
+            ],
+            'fields' => $fields,
+            'form_request' => $latestFormRequest ? [
+                'url' => route('public-forms.show', $latestFormRequest->token),
+                'expires_at' => $latestFormRequest->expires_at->format('d/m/Y H:i'),
+                'submitted_at' => $latestFormRequest->submitted_at?->format('d/m/Y H:i'),
+                'expired' => $latestFormRequest->isExpired(),
+                'submitted' => $latestFormRequest->isSubmitted(),
+            ] : null,
+        ]);
+    }
+
+    public function refreshLink(Contract $contract): RedirectResponse
+    {
+        $this->createFormRequest($contract);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Se generó un enlace nuevo.']);
+
+        return to_route('contracts.show', $contract);
+    }
+
+    public function download(Contract $contract): StreamedResponse
+    {
+        $contract->loadMissing('client');
+
+        abort_unless(filled($contract->generated_file_path), 404);
+        abort_unless(Storage::disk('local')->exists($contract->generated_file_path), 404);
+
+        $filename = Str::slug($contract->client->name.'-contrato-'.$contract->id).'.docx';
+
+        return Storage::disk('local')->download($contract->generated_file_path, $filename);
+    }
+
+    private function createFormRequest(Contract $contract): FormRequest
+    {
+        return $contract->formRequests()->create([
+            'token' => Str::random(48),
+            'expires_at' => now()->addDays(7),
+        ]);
+    }
+}

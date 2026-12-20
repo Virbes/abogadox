@@ -17,7 +17,20 @@ class ContractModelsTest extends TestCase
     public function test_contract_models_store_json_data_and_relationships(): void
     {
         $template = ContractTemplate::factory()->create([
-            'placeholders' => ['client_name', 'start_date'],
+            'fields' => [
+                [
+                    'name' => 'client_name',
+                    'label' => 'Nombre del cliente',
+                    'type' => 'text',
+                    'sample_text' => 'Ana Pérez',
+                ],
+                [
+                    'name' => 'start_date',
+                    'label' => 'Fecha de inicio',
+                    'type' => 'text',
+                    'sample_text' => '15 de enero de 2026',
+                ],
+            ],
         ]);
         $client = Client::factory()->create();
         $contract = Contract::factory()->create([
@@ -32,7 +45,8 @@ class ContractModelsTest extends TestCase
 
         $contract->refresh();
 
-        $this->assertSame(['client_name', 'start_date'], $template->fresh()->placeholders);
+        $this->assertSame(['client_name', 'start_date'], $template->fresh()->fieldNames());
+        $this->assertSame('Nombre del cliente', $template->fresh()->fields[0]['label']);
         $this->assertSame(['client_name' => 'Ana Pérez'], $contract->data);
         $this->assertSame(ContractStatus::PendingClient, $contract->status);
         $this->assertTrue($client->contracts->contains($contract));

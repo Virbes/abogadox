@@ -18,10 +18,32 @@ class ContractTemplateFactory extends Factory
      */
     public function definition(): array
     {
+        $filePath = 'templates/'.Str::uuid().'.docx';
+
         return [
             'name' => fake()->words(3, true),
-            'file_path' => 'templates/'.Str::uuid().'.docx',
-            'placeholders' => ['client_name', 'start_date', 'monthly_rent'],
+            'file_path' => $filePath,
+            'original_file_path' => $filePath,
+            'fields' => [
+                [
+                    'name' => 'client_name',
+                    'label' => 'Client Name',
+                    'type' => 'text',
+                    'sample_text' => 'Ana Pérez',
+                ],
+                [
+                    'name' => 'start_date',
+                    'label' => 'Start Date',
+                    'type' => 'text',
+                    'sample_text' => '15 de enero de 2026',
+                ],
+                [
+                    'name' => 'monthly_rent',
+                    'label' => 'Monthly Rent',
+                    'type' => 'text',
+                    'sample_text' => '10000',
+                ],
+            ],
         ];
     }
 }

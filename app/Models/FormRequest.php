@@ -9,6 +9,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $contract_id
+ * @property string $token
+ * @property Carbon $expires_at
+ * @property Carbon|null $submitted_at
+ */
 #[Fillable(['contract_id', 'token', 'expires_at', 'submitted_at'])]
 class FormRequest extends Model
 {
@@ -41,6 +48,6 @@ class FormRequest extends Model
 
     public function isSubmitted(): bool
     {
-        return $this->submitted_at instanceof Carbon;
+        return $this->submitted_at !== null;
     }
 }
