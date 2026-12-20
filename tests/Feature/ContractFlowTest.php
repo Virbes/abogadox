@@ -12,6 +12,7 @@ use App\Services\ContractTemplateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\DocxFile;
 use Tests\TestCase;
 use ZipArchive;
@@ -22,9 +23,14 @@ class ContractFlowTest extends TestCase
 
     public function test_guests_cannot_manage_clients_or_contracts(): void
     {
+        $contract = Contract::factory()->create();
+
         $this->get(route('clients.index'))->assertRedirect(route('login'));
         $this->get(route('contracts.index'))->assertRedirect(route('login'));
         $this->get(route('templates.index'))->assertRedirect(route('login'));
+        $this->put(route('contracts.update', $contract), [
+            'data' => ['client_name' => 'Ana'],
+        ])->assertRedirect(route('login'));
     }
 
     public function test_lawyer_can_upload_a_template_create_a_contract_and_download_the_filled_document(): void
@@ -192,6 +198,165 @@ class ContractFlowTest extends TestCase
         $this->assertStringNotContainsString('${buyer_name}', $xml);
 
         unlink($path);
+    }
+
+    public function test_lawyer_can_edit_a_completed_contract(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $docx = DocxFile::make([
+            'Cliente: ${client_name}',
+            'Inicio: ${start_date}',
+        ]);
+        $stored = 'templates/arrendamiento.docx';
+        Storage::disk('local')->put($stored, file_get_contents($docx) ?: '');
+
+        $template = ContractTemplate::factory()->create([
+            'file_path' => $stored,
+            'original_file_path' => $stored,
+            'fields' => [
+                [
+                    'name' => 'client_name',
+                    'label' => 'Nombre del cliente',
+                    'type' => 'text',
+                    'sample_text' => 'Ana Pérez',
+                ],
+                [
+                    'name' => 'start_date',
+                    'label' => 'Fecha de inicio',
+                    'type' => 'text',
+                    'sample_text' => '15 de enero de 2026',
+                ],
+            ],
+        ]);
+        $contract = Contract::factory()->create([
+            'contract_template_id' => $template->id,
+            'status' => ContractStatus::Completed,
+            'data' => [
+                'client_name' => 'Ana Pérez',
+                'start_date' => '15 de enero de 2026',
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->put(route('contracts.update', $contract), [
+                'data' => [
+                    'client_name' => 'Ana Pérez López',
+                    'start_date' => '20 de enero de 2026',
+                ],
+            ])
+            ->assertRedirect(route('contracts.show', $contract));
+
+        $contract->refresh();
+
+        $this->assertSame(ContractStatus::Completed, $contract->status);
+        $this->assertSame('Ana Pérez López', $contract->data['client_name']);
+        $this->assertNotNull($contract->generated_file_path);
+
+        $generated = Storage::disk('local')->path((string) $contract->generated_file_path);
+        $zip = new ZipArchive;
+        $zip->open($generated);
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        $this->assertNotFalse($xml);
+        $this->assertStringContainsString('Ana Pérez López', $xml);
+        $this->assertStringContainsString('20 de enero de 2026', $xml);
+
+        unlink($docx);
+    }
+
+    public function test_a_new_link_lets_the_client_edit_previous_answers(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $docx = DocxFile::make([
+            'Cliente: ${client_name}',
+            'Inicio: ${start_date}',
+        ]);
+        $stored = 'templates/arrendamiento.docx';
+        Storage::disk('local')->put($stored, file_get_contents($docx) ?: '');
+
+        $template = ContractTemplate::factory()->create([
+            'file_path' => $stored,
+            'original_file_path' => $stored,
+            'fields' => [
+                [
+                    'name' => 'client_name',
+                    'label' => 'Nombre del cliente',
+                    'type' => 'text',
+                    'sample_text' => 'Ana Pérez',
+                ],
+                [
+                    'name' => 'start_date',
+                    'label' => 'Fecha de inicio',
+                    'type' => 'text',
+                    'sample_text' => '15 de enero de 2026',
+                ],
+            ],
+        ]);
+        $contract = Contract::factory()->create([
+            'contract_template_id' => $template->id,
+            'status' => ContractStatus::Completed,
+            'data' => [
+                'client_name' => 'Ana Pérez',
+                'start_date' => '15 de enero de 2026',
+            ],
+        ]);
+        $submitted = FormRequest::factory()->create([
+            'contract_id' => $contract->id,
+            'submitted_at' => now(),
+        ]);
+
+        $this->get(route('public-forms.show', $submitted->token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('public/Closed'));
+
+        $this->actingAs($user)
+            ->post(route('contracts.link', $contract))
+            ->assertRedirect(route('contracts.show', $contract));
+
+        $contract->refresh();
+        $this->assertSame(ContractStatus::PendingClient, $contract->status);
+
+        $editLink = FormRequest::query()->where('contract_id', $contract->id)->latest('id')->first();
+        $this->assertNotNull($editLink);
+        $this->assertNotSame($submitted->token, $editLink->token);
+
+        $this->get(route('public-forms.show', $editLink->token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('public/Form')
+                ->where('editing', true)
+                ->where('fields.0.value', 'Ana Pérez')
+                ->where('fields.1.value', '15 de enero de 2026'));
+
+        $this->post(route('public-forms.store', $editLink->token), [
+            'data' => [
+                'client_name' => 'Ana Pérez López',
+                'start_date' => '20 de enero de 2026',
+            ],
+        ])->assertRedirect(route('public-forms.show', $editLink->token));
+
+        $contract->refresh();
+        $editLink->refresh();
+
+        $this->assertSame(ContractStatus::Completed, $contract->status);
+        $this->assertSame('Ana Pérez López', $contract->data['client_name']);
+        $this->assertNotNull($editLink->submitted_at);
+
+        $generated = Storage::disk('local')->path((string) $contract->generated_file_path);
+        $zip = new ZipArchive;
+        $zip->open($generated);
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        $this->assertNotFalse($xml);
+        $this->assertStringContainsString('Ana Pérez López', $xml);
+
+        unlink($docx);
     }
 
     public function test_expired_public_links_cannot_be_submitted(): void

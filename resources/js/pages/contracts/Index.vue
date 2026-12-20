@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import DeleteRecordButton from '@/components/DeleteRecordButton.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { bulk, index as contractsIndex, show } from '@/routes/contracts';
+import {
+    bulk,
+    destroy,
+    index as contractsIndex,
+    show,
+} from '@/routes/contracts';
 
 defineOptions({
     layout: {
@@ -61,6 +67,7 @@ const statusLabel: Record<string, string> = {
                         <th class="px-4 py-3 font-medium">Plantilla</th>
                         <th class="px-4 py-3 font-medium">Estado</th>
                         <th class="px-4 py-3 font-medium">Fecha</th>
+                        <th class="px-4 py-3 font-medium">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -87,6 +94,12 @@ const statusLabel: Record<string, string> = {
                             </Badge>
                         </td>
                         <td class="px-4 py-3">{{ contract.created_at }}</td>
+                        <td class="px-4 py-3">
+                            <DeleteRecordButton
+                                :url="destroy.url(contract.id)"
+                                confirm-message="¿Eliminar este contrato?"
+                            />
+                        </td>
                     </tr>
                 </tbody>
             </table>

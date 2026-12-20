@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import DeleteRecordButton from '@/components/DeleteRecordButton.vue';
 import { Button } from '@/components/ui/button';
-import { create, index as clientsIndex, show } from '@/routes/clients';
+import {
+    create,
+    destroy,
+    index as clientsIndex,
+    show,
+} from '@/routes/clients';
 
 defineOptions({
     layout: {
@@ -54,6 +60,7 @@ defineProps<{
                         <th class="px-4 py-3 font-medium">Correo</th>
                         <th class="px-4 py-3 font-medium">Teléfono</th>
                         <th class="px-4 py-3 font-medium">Contratos</th>
+                        <th class="px-4 py-3 font-medium">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -73,6 +80,12 @@ defineProps<{
                         <td class="px-4 py-3">{{ client.email ?? '—' }}</td>
                         <td class="px-4 py-3">{{ client.phone ?? '—' }}</td>
                         <td class="px-4 py-3">{{ client.contracts_count }}</td>
+                        <td class="px-4 py-3">
+                            <DeleteRecordButton
+                                :url="destroy.url(client.id)"
+                                :confirm-message="`¿Eliminar a ${client.name}? También se eliminarán sus contratos.`"
+                            />
+                        </td>
                     </tr>
                 </tbody>
             </table>

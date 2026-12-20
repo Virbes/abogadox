@@ -7,6 +7,7 @@ use App\Models\Contract;
 use App\Models\ContractTemplate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -75,5 +76,25 @@ class ClientController extends Controller
                 ->latest()
                 ->get(['id', 'name']),
         ]);
+    }
+
+    public function destroy(Client $client): RedirectResponse
+    {
+        $client->load('contracts');
+
+        foreach ($client->contracts as $contract) {
+            if (filled($contract->generated_file_path)) {
+                Storage::disk('local')->delete($contract->generated_file_path);
+            }
+        }
+
+        $client->delete();
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Cliente eliminado.',
+        ]);
+
+        return to_route('clients.index');
     }
 }

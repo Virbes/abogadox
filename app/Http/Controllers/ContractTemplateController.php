@@ -7,6 +7,7 @@ use App\Models\ContractTemplate;
 use App\Services\ContractTemplateService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,12 +17,14 @@ class ContractTemplateController extends Controller
     public function index(): Response
     {
         $templates = ContractTemplate::query()
+            ->withCount('contracts')
             ->latest()
             ->get()
             ->map(fn (ContractTemplate $template): array => [
                 'id' => $template->id,
                 'name' => $template->name,
                 'fields' => $template->fields,
+                'contracts_count' => $template->contracts_count,
                 'created_at' => $template->created_at?->timezone(config('app.timezone'))->format('d/m/Y H:i'),
             ]);
 
@@ -163,6 +166,32 @@ class ContractTemplateController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Nombres de campos actualizados.',
+        ]);
+
+        return to_route('templates.index');
+    }
+
+    public function destroy(ContractTemplate $template): RedirectResponse
+    {
+        if ($template->contracts()->exists()) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'No se puede eliminar la plantilla porque tiene contratos.',
+            ]);
+
+            return to_route('templates.index');
+        }
+
+        Storage::disk('local')->delete(array_values(array_unique(array_filter([
+            $template->file_path,
+            $template->original_file_path,
+        ]))));
+
+        $template->delete();
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Plantilla eliminada.',
         ]);
 
         return to_route('templates.index');

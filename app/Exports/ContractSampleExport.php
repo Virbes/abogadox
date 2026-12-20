@@ -15,7 +15,7 @@ class ContractSampleExport implements FromArray, WithHeadings
      */
     public function headings(): array
     {
-        return ['cliente', ...$this->template->fieldNames()];
+        return $this->template->spreadsheetHeadings();
     }
 
     /**

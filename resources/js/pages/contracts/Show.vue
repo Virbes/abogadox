@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { show as showClient } from '@/routes/clients';
 import {
     download,
     index as contractsIndex,
     link,
+    update,
 } from '@/routes/contracts';
 
 defineProps<{
@@ -78,18 +81,25 @@ async function copyLink(url: string): Promise<void> {
             </Badge>
         </div>
 
-        <div v-if="form_request" class="space-y-3 rounded-xl border p-4">
+        <div class="space-y-3 rounded-xl border p-4">
             <h2 class="font-medium">Enlace para el cliente</h2>
-            <p class="break-all text-sm">{{ form_request.url }}</p>
-            <p class="text-sm text-muted-foreground">
-                Vence el {{ form_request.expires_at }}
-                <span v-if="form_request.submitted">
-                    · Enviado el {{ form_request.submitted_at }}
-                </span>
-                <span v-else-if="form_request.expired"> · Vencido</span>
+            <template v-if="form_request">
+                <p class="break-all text-sm">{{ form_request.url }}</p>
+                <p class="text-sm text-muted-foreground">
+                    Vence el {{ form_request.expires_at }}
+                    <span v-if="form_request.submitted">
+                        · Enviado el {{ form_request.submitted_at }}
+                    </span>
+                    <span v-else-if="form_request.expired"> · Vencido</span>
+                </p>
+            </template>
+            <p v-else class="text-sm text-muted-foreground">
+                Genera un enlace para que el cliente revise o complete los
+                datos.
             </p>
             <div class="flex flex-wrap gap-2">
                 <Button
+                    v-if="form_request"
                     type="button"
                     variant="outline"
                     @click="copyLink(form_request.url)"
@@ -98,7 +108,11 @@ async function copyLink(url: string): Promise<void> {
                 </Button>
                 <Form v-bind="link.form(contract.id)">
                     <Button type="submit" variant="outline">
-                        Generar enlace nuevo
+                        {{
+                            form_request?.submitted
+                                ? 'Generar enlace para editar'
+                                : 'Generar enlace nuevo'
+                        }}
                     </Button>
                 </Form>
             </div>
@@ -111,20 +125,33 @@ async function copyLink(url: string): Promise<void> {
                     <a :href="download.url(contract.id)">Descargar .docx</a>
                 </Button>
             </div>
-            <p
-                v-if="fields.every((field) => !field.value)"
-                class="text-sm text-muted-foreground"
+            <Form
+                v-bind="update.form(contract.id)"
+                class="space-y-4"
+                v-slot="{ errors, processing }"
             >
-                El cliente todavía no ha enviado el formulario.
-            </p>
-            <dl v-else class="grid gap-3 md:grid-cols-2">
-                <div v-for="field in fields" :key="field.name">
-                    <dt class="text-xs text-muted-foreground">
-                        {{ field.label }}
-                    </dt>
-                    <dd class="text-sm">{{ field.value ?? '—' }}</dd>
+                <div class="grid gap-4 md:grid-cols-2">
+                    <div
+                        v-for="field in fields"
+                        :key="field.name"
+                        class="grid gap-2"
+                    >
+                        <Label :for="field.name">{{ field.label }}</Label>
+                        <textarea
+                            :id="field.name"
+                            :name="`data[${field.name}]`"
+                            rows="2"
+                            required
+                            class="border-input min-h-16 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+                            >{{ field.value ?? '' }}</textarea
+                        >
+                        <InputError :message="errors[`data.${field.name}`]" />
+                    </div>
                 </div>
-            </dl>
+                <Button type="submit" :disabled="processing">
+                    Guardar cambios
+                </Button>
+            </Form>
         </div>
     </div>
 </template>

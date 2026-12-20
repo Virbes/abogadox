@@ -21,11 +21,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('templates/review/{draft}', [ContractTemplateController::class, 'review'])->name('templates.review');
     Route::post('templates/review/{draft}', [ContractTemplateController::class, 'confirm'])->name('templates.confirm');
     Route::post('templates/{template}/fields', [ContractTemplateController::class, 'updateFields'])->name('templates.fields.update');
+    Route::delete('templates/{template}', [ContractTemplateController::class, 'destroy'])->name('templates.destroy');
 
     Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
     Route::get('clients/create', [ClientController::class, 'create'])->name('clients.create');
     Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
     Route::get('clients/{client}', [ClientController::class, 'show'])->name('clients.show');
+    Route::delete('clients/{client}', [ClientController::class, 'destroy'])->name('clients.destroy');
     Route::post('clients/{client}/contracts', [ContractController::class, 'store'])->name('clients.contracts.store');
 
     Route::get('contracts', [ContractController::class, 'index'])->name('contracts.index');
@@ -34,8 +36,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('contracts/bulk/zip', [ContractBulkController::class, 'zip'])->name('contracts.bulk.zip');
     Route::get('contracts/bulk/sample/{template}', [ContractBulkController::class, 'sample'])->name('contracts.bulk.sample');
     Route::get('contracts/{contract}', [ContractController::class, 'show'])->name('contracts.show');
+    Route::put('contracts/{contract}', [ContractController::class, 'update'])->name('contracts.update');
     Route::post('contracts/{contract}/link', [ContractController::class, 'refreshLink'])->name('contracts.link');
     Route::get('contracts/{contract}/download', [ContractController::class, 'download'])->name('contracts.download');
+    Route::delete('contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');
 });
 
 require __DIR__.'/settings.php';

@@ -164,14 +164,19 @@ class ContractSpreadsheetService
      */
     private function headerError(ContractTemplate $template, array $header): ?string
     {
-        $expected = ['cliente', ...$template->fieldNames()];
+        $labels = $template->spreadsheetHeadings();
+        $names = ['cliente', ...$template->fieldNames()];
         $actual = array_map(
             fn (mixed $value): string => trim((string) $value),
-            array_slice($header, 0, count($expected)),
+            array_slice($header, 0, count($labels)),
         );
 
-        if ($actual !== $expected) {
-            return 'La primera fila debe tener estas columnas: '.implode(', ', $expected).'.';
+        foreach ($labels as $index => $label) {
+            $value = $actual[$index] ?? '';
+
+            if ($value !== $label && $value !== $names[$index]) {
+                return 'La primera fila debe tener estas columnas: '.implode(', ', $labels).'.';
+            }
         }
 
         return null;

@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import DeleteRecordButton from '@/components/DeleteRecordButton.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { index as templatesIndex, store } from '@/routes/templates';
+import {
+    destroy,
+    index as templatesIndex,
+    store,
+} from '@/routes/templates';
 import { update as updateFields } from '@/routes/templates/fields';
 
 defineOptions({
@@ -28,6 +33,7 @@ defineProps<{
             type: string;
             sample_text: string | null;
         }>;
+        contracts_count: number;
         created_at: string | null;
     }>;
 }>();
@@ -69,9 +75,47 @@ defineProps<{
         </div>
 
         <div v-else class="space-y-4">
+            <div class="overflow-hidden rounded-xl border">
+                <table class="w-full text-sm">
+                    <thead class="bg-muted/50 text-left">
+                        <tr>
+                            <th class="px-4 py-3 font-medium">Nombre</th>
+                            <th class="px-4 py-3 font-medium">Campos</th>
+                            <th class="px-4 py-3 font-medium">Contratos</th>
+                            <th class="px-4 py-3 font-medium">Fecha</th>
+                            <th class="px-4 py-3 font-medium">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="template in templates"
+                            :key="template.id"
+                            class="border-t"
+                        >
+                            <td class="px-4 py-3 font-medium">
+                                {{ template.name }}
+                            </td>
+                            <td class="px-4 py-3">
+                                {{ template.fields.length }}
+                            </td>
+                            <td class="px-4 py-3">
+                                {{ template.contracts_count }}
+                            </td>
+                            <td class="px-4 py-3">{{ template.created_at }}</td>
+                            <td class="px-4 py-3">
+                                <DeleteRecordButton
+                                    :url="destroy.url(template.id)"
+                                    :confirm-message="`¿Eliminar la plantilla ${template.name}?`"
+                                />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
             <div
                 v-for="template in templates"
-                :key="template.id"
+                :key="`fields-${template.id}`"
                 class="rounded-xl border p-4"
             >
                 <div class="mb-3 flex items-center justify-between gap-3">

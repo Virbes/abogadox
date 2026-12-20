@@ -6,6 +6,7 @@ use App\Enums\ContractStatus;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\FormRequest;
+use App\Services\ContractDocumentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -97,11 +98,50 @@ class ContractController extends Controller
         ]);
     }
 
+    public function update(Request $request, Contract $contract, ContractDocumentService $documents): RedirectResponse
+    {
+        $contract->load('template');
+
+        $rules = [];
+        $messages = [];
+
+        foreach ($contract->template->fields as $field) {
+            $key = 'data.'.$field['name'];
+            $rules[$key] = ['required', 'string', 'max:1000'];
+            $messages[$key.'.required'] = 'Este campo es obligatorio.';
+        }
+
+        $validated = $request->validate($rules, $messages);
+
+        $contract->update([
+            'data' => $validated['data'],
+            'status' => ContractStatus::Completed,
+        ]);
+
+        $documents->generate($contract->fresh(['template']));
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Contrato actualizado.',
+        ]);
+
+        return to_route('contracts.show', $contract);
+    }
+
     public function refreshLink(Contract $contract): RedirectResponse
     {
         $this->createFormRequest($contract);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Se generó un enlace nuevo.']);
+        if ($contract->status === ContractStatus::Completed) {
+            $contract->update([
+                'status' => ContractStatus::PendingClient,
+            ]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Se generó un enlace nuevo. El cliente verá los datos anteriores.',
+        ]);
 
         return to_route('contracts.show', $contract);
     }
@@ -116,6 +156,22 @@ class ContractController extends Controller
         $filename = Str::slug($contract->client->name.'-contrato-'.$contract->id).'.docx';
 
         return Storage::disk('local')->download($contract->generated_file_path, $filename);
+    }
+
+    public function destroy(Contract $contract): RedirectResponse
+    {
+        if (filled($contract->generated_file_path)) {
+            Storage::disk('local')->delete($contract->generated_file_path);
+        }
+
+        $contract->delete();
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Contrato eliminado.',
+        ]);
+
+        return to_route('contracts.index');
     }
 
     private function createFormRequest(Contract $contract): FormRequest

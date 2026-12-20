@@ -8,10 +8,12 @@ import { store } from '@/routes/public-forms';
 defineProps<{
     token: string;
     client_name: string;
+    editing: boolean;
     fields: Array<{
         name: string;
         label: string;
         sample_text: string | null;
+        value: string;
     }>;
 }>();
 </script>
@@ -22,7 +24,13 @@ defineProps<{
     <div class="rounded-xl border bg-card p-6 shadow-sm">
         <h1 class="text-xl font-semibold">Datos para tu contrato</h1>
         <p class="mt-1 text-sm text-muted-foreground">
-            {{ client_name }}, completa los campos y envía el formulario.
+            <template v-if="editing">
+                {{ client_name }}, revisa y corrige los datos. Luego envía el
+                formulario.
+            </template>
+            <template v-else>
+                {{ client_name }}, completa los campos y envía el formulario.
+            </template>
         </p>
 
         <Form
@@ -44,11 +52,12 @@ defineProps<{
                     rows="2"
                     required
                     class="border-input min-h-16 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
-                />
+                    >{{ field.value }}</textarea
+                >
                 <InputError :message="errors[`data.${field.name}`]" />
             </div>
             <Button type="submit" class="w-full" :disabled="processing">
-                Enviar datos
+                {{ editing ? 'Guardar cambios' : 'Enviar datos' }}
             </Button>
         </Form>
     </div>

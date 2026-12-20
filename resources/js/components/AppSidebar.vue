@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { FileText, LayoutGrid, Users, Files } from '@lucide/vue';
+import { FileSpreadsheet, FileText, Files, LayoutGrid, Users } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as clientsIndex } from '@/routes/clients';
-import { index as contractsIndex } from '@/routes/contracts';
+import { bulk as contractsBulk, index as contractsIndex } from '@/routes/contracts';
 import { index as templatesIndex } from '@/routes/templates';
 import type { NavItem } from '@/types';
 
@@ -35,6 +35,11 @@ const mainNavItems: NavItem[] = [
         title: 'Contratos',
         href: contractsIndex(),
         icon: FileText,
+    },
+    {
+        title: 'Excel',
+        href: contractsBulk(),
+        icon: FileSpreadsheet,
     },
     {
         title: 'Plantillas',

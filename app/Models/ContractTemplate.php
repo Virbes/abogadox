@@ -49,4 +49,31 @@ class ContractTemplate extends Model
             $this->fields ?? [],
         );
     }
+
+    /**
+     * Column titles for the Excel sample: the form label when it exists.
+     *
+     * @return list<string>
+     */
+    public function spreadsheetHeadings(): array
+    {
+        $headings = ['cliente'];
+        $used = ['cliente' => true];
+
+        foreach ($this->fields ?? [] as $field) {
+            $label = trim($field['label']);
+            $heading = $label !== '' ? $label : $field['name'];
+            $key = mb_strtolower($heading);
+
+            if (isset($used[$key])) {
+                $heading .= ' ('.$field['name'].')';
+                $key = mb_strtolower($heading);
+            }
+
+            $used[$key] = true;
+            $headings[] = $heading;
+        }
+
+        return $headings;
+    }
 }

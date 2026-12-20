@@ -19,7 +19,7 @@ class PublicFormController extends Controller
         if ($formRequest->isSubmitted()) {
             return Inertia::render('public/Closed', [
                 'title' => 'Formulario enviado',
-                'message' => 'Este formulario ya fue enviado. El abogado revisará tus datos.',
+                'message' => 'Tus datos se guardaron. El abogado revisará el contrato.',
             ]);
         }
 
@@ -31,15 +31,22 @@ class PublicFormController extends Controller
         }
 
         $contract = $formRequest->contract;
-        $fields = collect($contract->template->fields)->map(fn (array $field): array => [
-            'name' => $field['name'],
-            'label' => $field['label'],
-            'sample_text' => $field['sample_text'] ?? null,
-        ]);
+        $fields = collect($contract->template->fields)->map(function (array $field) use ($contract): array {
+            $raw = $contract->data[$field['name']] ?? null;
+            $value = $raw === null ? '' : trim((string) $raw);
+
+            return [
+                'name' => $field['name'],
+                'label' => $field['label'],
+                'sample_text' => $field['sample_text'] ?? null,
+                'value' => $value,
+            ];
+        });
 
         return Inertia::render('public/Form', [
             'token' => $formRequest->token,
             'client_name' => $contract->client->name,
+            'editing' => $fields->contains(fn (array $field): bool => $field['value'] !== ''),
             'fields' => $fields,
         ]);
     }
@@ -72,6 +79,11 @@ class PublicFormController extends Controller
         ]);
 
         $documents->generate($contract->fresh(['template']));
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Tus datos se guardaron.',
+        ]);
 
         return to_route('public-forms.show', $token);
     }

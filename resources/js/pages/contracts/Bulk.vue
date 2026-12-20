@@ -51,8 +51,9 @@ const sampleUrl = computed(() =>
             <h1 class="text-xl font-semibold">Contratos desde Excel</h1>
             <p class="text-sm text-muted-foreground">
                 Descarga el archivo de ejemplo, llena una fila por contrato y
-                súbelo. La primera columna es el nombre del cliente. Cada fila
-                válida genera un contrato listo para descargar.
+                súbelo. La primera columna es el nombre del cliente. Las demás
+                columnas usan el nombre de cada campo en el formulario. Cada
+                fila válida genera un contrato listo para descargar.
             </p>
         </div>
 
