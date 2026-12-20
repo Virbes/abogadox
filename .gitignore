@@ -43,6 +43,7 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+/instrucciones.md
 
 # Docker / respaldos
 /backups
