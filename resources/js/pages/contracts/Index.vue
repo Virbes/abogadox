@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import DataTable from '@/components/DataTable.vue';
 import DeleteRecordButton from '@/components/DeleteRecordButton.vue';
-import { Badge } from '@/components/ui/badge';
+import EmptyState from '@/components/EmptyState.vue';
+import ListPagination from '@/components/ListPagination.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import SearchField from '@/components/SearchField.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import {
     bulk,
@@ -9,6 +14,7 @@ import {
     index as contractsIndex,
     show,
 } from '@/routes/contracts';
+import { index as clientsIndex } from '@/routes/clients';
 
 defineOptions({
     layout: {
@@ -29,80 +35,101 @@ defineProps<{
         template_name: string;
         created_at: string | null;
     }>;
+    filters: {
+        search: string;
+    };
+    pagination: {
+        current_page: number;
+        last_page: number;
+        total: number;
+        prev_url: string | null;
+        next_url: string | null;
+    };
 }>();
-
-const statusLabel: Record<string, string> = {
-    draft: 'Borrador',
-    pending_client: 'Pendiente del cliente',
-    completed: 'Completado',
-};
 </script>
 
 <template>
     <Head title="Contratos" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h1 class="text-xl font-semibold">Contratos</h1>
-                <p class="text-sm text-muted-foreground">
-                    Revisa el estado y abre el detalle para copiar el enlace o
-                    descargar el documento.
-                </p>
-            </div>
+    <div class="flex h-full flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+        <PageHeader
+            title="Contratos"
+        >
+            <template #actions>
+                <Button as-child>
+                    <Link :href="bulk()">Generar desde Excel</Link>
+                </Button>
+            </template>
+        </PageHeader>
+
+        <SearchField
+            :action="contractsIndex.url()"
+            :search="filters.search"
+            placeholder="Buscar por cliente o plantilla"
+        />
+
+        <EmptyState
+            v-if="contracts.length === 0 && filters.search === ''"
+            title="Aún no hay contratos. Crea el primero desde un cliente."
+        >
             <Button as-child>
-                <Link :href="bulk()">Generar desde Excel</Link>
+                <Link :href="clientsIndex()">Ver clientes</Link>
             </Button>
-        </div>
+        </EmptyState>
 
-        <div v-if="contracts.length === 0" class="text-sm text-muted-foreground">
-            No hay contratos todavía.
-        </div>
+        <EmptyState
+            v-else-if="contracts.length === 0"
+            title="No hay contratos que coincidan con la búsqueda."
+        />
 
-        <div v-else class="overflow-hidden rounded-xl border">
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-4 py-3 font-medium">Cliente</th>
-                        <th class="px-4 py-3 font-medium">Plantilla</th>
-                        <th class="px-4 py-3 font-medium">Estado</th>
-                        <th class="px-4 py-3 font-medium">Fecha</th>
-                        <th class="px-4 py-3 font-medium">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="contract in contracts"
-                        :key="contract.id"
-                        class="border-t"
-                    >
-                        <td class="px-4 py-3">
-                            <Link
-                                :href="show(contract.id)"
-                                class="font-medium hover:underline"
-                            >
-                                {{ contract.client_name }}
-                            </Link>
-                        </td>
-                        <td class="px-4 py-3">{{ contract.template_name }}</td>
-                        <td class="px-4 py-3">
-                            <Badge variant="secondary">
-                                {{
-                                    statusLabel[contract.status] ??
-                                    contract.status
-                                }}
-                            </Badge>
-                        </td>
-                        <td class="px-4 py-3">{{ contract.created_at }}</td>
-                        <td class="px-4 py-3">
+        <DataTable v-else>
+            <thead>
+                <tr>
+                    <th>Cliente</th>
+                    <th class="hidden sm:table-cell">Plantilla</th>
+                    <th>Estado</th>
+                    <th class="hidden sm:table-cell">Fecha</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="contract in contracts" :key="contract.id">
+                    <td>
+                        <Link
+                            :href="show(contract.id)"
+                            class="font-medium text-primary hover:underline"
+                        >
+                            {{ contract.client_name }}
+                        </Link>
+                    </td>
+                    <td class="hidden sm:table-cell">
+                        {{ contract.template_name }}
+                    </td>
+                    <td>
+                        <StatusBadge :status="contract.status" />
+                    </td>
+                    <td class="hidden sm:table-cell">
+                        <span v-if="contract.created_at">{{
+                            contract.created_at
+                        }}</span>
+                    </td>
+                    <td>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button as-child size="sm" variant="outline">
+                                <Link :href="show(contract.id)">
+                                    Ver detalle
+                                </Link>
+                            </Button>
                             <DeleteRecordButton
                                 :url="destroy.url(contract.id)"
-                                confirm-message="¿Eliminar este contrato?"
+                                :confirm-message="`¿Eliminar el contrato de ${contract.client_name}?`"
                             />
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </DataTable>
+
+        <ListPagination :pagination="pagination" />
     </div>
 </template>

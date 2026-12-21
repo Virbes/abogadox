@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import DataTable from '@/components/DataTable.vue';
 import DeleteRecordButton from '@/components/DeleteRecordButton.vue';
+import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
+import PageHeader from '@/components/PageHeader.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -46,34 +49,30 @@ defineOptions({
         ],
     },
 });
-
-const statusLabel: Record<string, string> = {
-    draft: 'Borrador',
-    pending_client: 'Pendiente del cliente',
-    completed: 'Completado',
-};
 </script>
 
 <template>
     <Head :title="client.name" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <div>
-            <h1 class="text-xl font-semibold">{{ client.name }}</h1>
-            <p class="text-sm text-muted-foreground">
-                {{ client.email ?? 'Sin correo' }} ·
-                {{ client.phone ?? 'Sin teléfono' }}
-            </p>
-        </div>
+    <div class="flex h-full flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+        <PageHeader :title="client.name">
+            <template #meta>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    <span v-if="client.email">{{ client.email }}</span>
+                    <span v-if="client.email && client.phone"> · </span>
+                    <span v-if="client.phone">{{ client.phone }}</span>
+                </p>
+            </template>
+        </PageHeader>
 
-        <div class="max-w-xl rounded-xl border p-4">
+        <div class="max-w-xl rounded-lg border bg-card p-4">
             <h2 class="mb-3 font-medium">Nuevo contrato</h2>
             <p
                 v-if="templates.length === 0"
                 class="text-sm text-muted-foreground"
             >
                 Primero
-                <Link :href="templatesIndex()" class="underline">
+                <Link :href="templatesIndex()" class="text-primary underline">
                     sube una plantilla</Link
                 >.
             </p>
@@ -107,68 +106,55 @@ const statusLabel: Record<string, string> = {
                     <InputError :message="errors.contract_template_id" />
                 </div>
                 <Button type="submit" :disabled="processing">
-                    Crear contrato y generar enlace
+                    Generar contrato
                 </Button>
             </Form>
         </div>
 
-        <div>
-            <h2 class="mb-3 font-medium">Contratos</h2>
-            <p
+        <div class="space-y-3">
+            <h2 class="font-medium">Contratos</h2>
+            <EmptyState
                 v-if="contracts.length === 0"
-                class="text-sm text-muted-foreground"
-            >
-                Este cliente todavía no tiene contratos.
-            </p>
-            <div v-else class="overflow-hidden rounded-xl border">
-                <table class="w-full text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th class="px-4 py-3 font-medium">Plantilla</th>
-                            <th class="px-4 py-3 font-medium">Estado</th>
-                            <th class="px-4 py-3 font-medium">Fecha</th>
-                            <th class="px-4 py-3 font-medium">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="contract in contracts"
-                            :key="contract.id"
-                            class="border-t"
-                        >
-                            <td class="px-4 py-3 font-medium">
-                                {{ contract.template_name }}
-                            </td>
-                            <td class="px-4 py-3">
-                                <Badge variant="secondary">
-                                    {{
-                                        statusLabel[contract.status] ??
-                                        contract.status
-                                    }}
-                                </Badge>
-                            </td>
-                            <td class="px-4 py-3">{{ contract.created_at }}</td>
-                            <td class="px-4 py-3">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <Button
-                                        as-child
-                                        size="sm"
-                                        variant="outline"
-                                    >
-                                        <Link :href="showContract(contract.id)">
-                                            Ver detalle
-                                        </Link>
-                                    </Button>
-                                    <DeleteRecordButton
-                                        :url="destroy.url(contract.id)"
-                                        confirm-message="¿Eliminar este contrato?"
-                                    />
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                title="Este cliente aún no tiene contratos. Crea el primero con el formulario de arriba."
+            />
+            <DataTable v-else>
+                <thead>
+                    <tr>
+                        <th>Plantilla</th>
+                        <th>Estado</th>
+                        <th>Fecha</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="contract in contracts" :key="contract.id">
+                        <td class="font-medium">
+                            {{ contract.template_name }}
+                        </td>
+                        <td>
+                            <StatusBadge :status="contract.status" />
+                        </td>
+                        <td>
+                            <span v-if="contract.created_at">{{
+                                contract.created_at
+                            }}</span>
+                        </td>
+                        <td>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <Button as-child size="sm" variant="outline">
+                                    <Link :href="showContract(contract.id)">
+                                        Ver detalle
+                                    </Link>
+                                </Button>
+                                <DeleteRecordButton
+                                    :url="destroy.url(contract.id)"
+                                    :confirm-message="`¿Eliminar el contrato de ${contract.template_name}?`"
+                                />
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </DataTable>
         </div>
     </div>
 </template>

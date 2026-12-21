@@ -8,6 +8,7 @@ use App\Models\Contract;
 use App\Models\FormRequest;
 use App\Services\ContractDocumentService;
 use App\Services\ContractPdfConverter;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -20,22 +21,45 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ContractController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $search = trim($request->string('search')->toString());
+
         $contracts = Contract::query()
             ->with(['client', 'template'])
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $query->where(function (Builder $query) use ($search): void {
+                    $query->whereHas('client', function (Builder $query) use ($search): void {
+                        $query->where('name', 'like', '%'.$search.'%');
+                    })->orWhereHas('template', function (Builder $query) use ($search): void {
+                        $query->where('name', 'like', '%'.$search.'%');
+                    });
+                });
+            })
             ->latest()
-            ->get()
-            ->map(fn (Contract $contract): array => [
-                'id' => $contract->id,
-                'status' => $contract->status->value,
-                'client_name' => $contract->client->name,
-                'template_name' => $contract->template->name,
-                'created_at' => $contract->created_at?->format('d/m/Y'),
-            ]);
+            ->paginate(15)
+            ->withQueryString();
 
         return Inertia::render('contracts/Index', [
-            'contracts' => $contracts,
+            'contracts' => $contracts->getCollection()
+                ->map(fn (Contract $contract): array => [
+                    'id' => $contract->id,
+                    'status' => $contract->status->value,
+                    'client_name' => $contract->client->name,
+                    'template_name' => $contract->template->name,
+                    'created_at' => $contract->created_at?->format('d/m/Y'),
+                ])
+                ->values(),
+            'filters' => [
+                'search' => $search,
+            ],
+            'pagination' => [
+                'current_page' => $contracts->currentPage(),
+                'last_page' => $contracts->lastPage(),
+                'total' => $contracts->total(),
+                'prev_url' => $contracts->previousPageUrl(),
+                'next_url' => $contracts->nextPageUrl(),
+            ],
         ]);
     }
 

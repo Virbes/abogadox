@@ -2,6 +2,7 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 import InputError from '@/components/InputError.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -54,24 +55,25 @@ defineOptions({
 <template>
     <Head :title="template.name" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h1 class="text-xl font-semibold">{{ template.name }}</h1>
-                <p class="text-sm text-muted-foreground">
+    <div class="flex h-full flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+        <PageHeader :title="template.name">
+            <template #meta>
+                <p class="mt-1 text-sm text-muted-foreground">
                     {{ template.fields.length }} campos ·
                     {{ template.contracts_count }} contratos
                     <span v-if="template.created_at">
                         · {{ template.created_at }}
                     </span>
                 </p>
-            </div>
-            <Button as-child variant="outline">
-                <Link :href="templatesIndex()">Volver a plantillas</Link>
-            </Button>
-        </div>
+            </template>
+            <template #actions>
+                <Button as-child variant="outline">
+                    <Link :href="templatesIndex()">Volver a plantillas</Link>
+                </Button>
+            </template>
+        </PageHeader>
 
-        <div class="rounded-xl border p-4">
+        <div class="rounded-lg border bg-card p-4">
             <h2 class="mb-1 font-medium">Editar plantilla</h2>
             <p class="mb-4 text-sm text-muted-foreground">
                 Puedes cambiar el nombre y volver a revisar los campos del Word
@@ -120,7 +122,7 @@ defineOptions({
             </Form>
         </div>
 
-        <div class="rounded-xl border p-4">
+        <div class="rounded-lg border bg-card p-4">
             <h2 class="mb-3 font-medium">Campos</h2>
             <p
                 v-if="template.fields.length === 0"

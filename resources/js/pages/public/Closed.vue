@@ -10,8 +10,8 @@ defineProps<{
 <template>
     <Head :title="title" />
 
-    <div class="rounded-xl border bg-card p-6 text-center shadow-sm">
-        <h1 class="text-xl font-semibold">{{ title }}</h1>
+    <div class="rounded-lg border bg-card p-6 text-center">
+        <h1 class="text-2xl">{{ title }}</h1>
         <p class="mt-2 text-sm text-muted-foreground">{{ message }}</p>
     </div>
 </template>

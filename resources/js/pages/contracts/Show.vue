@@ -4,7 +4,8 @@ import { reactive } from 'vue';
 import ContractExportButtons from '@/components/ContractExportButtons.vue';
 import GenderChoice from '@/components/GenderChoice.vue';
 import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
+import PageHeader from '@/components/PageHeader.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { show as showClient } from '@/routes/clients';
@@ -47,12 +48,6 @@ defineOptions({
     },
 });
 
-const statusLabel: Record<string, string> = {
-    draft: 'Borrador',
-    pending_client: 'Pendiente del cliente',
-    completed: 'Completado',
-};
-
 async function copyLink(url: string): Promise<void> {
     await navigator.clipboard.writeText(url);
 }
@@ -69,28 +64,25 @@ const genderValues = reactive(
 <template>
     <Head :title="`Contrato de ${contract.client.name}`" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h1 class="text-xl font-semibold">
-                    Contrato de
+    <div class="flex h-full flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+        <PageHeader :title="`Contrato de ${contract.client.name}`">
+            <template #meta>
+                <p class="mt-1 text-sm text-muted-foreground">
                     <Link
                         :href="showClient(contract.client.id)"
-                        class="hover:underline"
+                        class="text-primary hover:underline"
                     >
                         {{ contract.client.name }}
                     </Link>
-                </h1>
-                <p class="text-sm text-muted-foreground">
-                    {{ contract.template_name }}
+                    · {{ contract.template_name }}
                 </p>
-            </div>
-            <Badge variant="secondary">
-                {{ statusLabel[contract.status] ?? contract.status }}
-            </Badge>
-        </div>
+            </template>
+            <template #actions>
+                <StatusBadge :status="contract.status" />
+            </template>
+        </PageHeader>
 
-        <div class="space-y-3 rounded-xl border p-4">
+        <div class="space-y-3 rounded-lg border bg-card p-4">
             <h2 class="font-medium">Enlace para el cliente</h2>
             <template v-if="form_request">
                 <p class="text-sm break-all">{{ form_request.url }}</p>
@@ -127,7 +119,7 @@ const genderValues = reactive(
             </div>
         </div>
 
-        <div class="rounded-xl border p-4">
+        <div class="rounded-lg border bg-card p-4">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h2 class="font-medium">Datos del contrato</h2>
                 <ContractExportButtons
@@ -161,7 +153,7 @@ const genderValues = reactive(
                             :name="`data[${field.name}]`"
                             rows="2"
                             required
-                            class="min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+                            class="min-h-16 w-full rounded-sm border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                             >{{ field.value ?? '' }}</textarea>
                         <InputError :message="errors[`data.${field.name}`]" />
                     </div>

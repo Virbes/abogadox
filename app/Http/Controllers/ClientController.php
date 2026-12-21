@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\ContractTemplate;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -13,22 +14,43 @@ use Inertia\Response;
 
 class ClientController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $search = trim($request->string('search')->toString());
+
         $clients = Client::query()
             ->withCount('contracts')
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $query->where(function (Builder $query) use ($search): void {
+                    $query->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%')
+                        ->orWhere('phone', 'like', '%'.$search.'%');
+                });
+            })
             ->latest()
-            ->get()
-            ->map(fn (Client $client): array => [
-                'id' => $client->id,
-                'name' => $client->name,
-                'email' => $client->email,
-                'phone' => $client->phone,
-                'contracts_count' => $client->contracts_count,
-            ]);
+            ->paginate(15)
+            ->withQueryString();
 
         return Inertia::render('clients/Index', [
-            'clients' => $clients,
+            'clients' => $clients->getCollection()
+                ->map(fn (Client $client): array => [
+                    'id' => $client->id,
+                    'name' => $client->name,
+                    'email' => $client->email,
+                    'phone' => $client->phone,
+                    'contracts_count' => $client->contracts_count,
+                ])
+                ->values(),
+            'filters' => [
+                'search' => $search,
+            ],
+            'pagination' => [
+                'current_page' => $clients->currentPage(),
+                'last_page' => $clients->lastPage(),
+                'total' => $clients->total(),
+                'prev_url' => $clients->previousPageUrl(),
+                'next_url' => $clients->nextPageUrl(),
+            ],
         ]);
     }
 

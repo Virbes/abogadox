@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'home' => '/dashboard',
+    'home' => '/clients',
 
     /*
     |--------------------------------------------------------------------------
@@ -162,7 +162,6 @@ return [
 
     'features' => [
         Features::resetPasswords(),
-        Features::emailVerification(),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

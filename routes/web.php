@@ -4,17 +4,21 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ContractBulkController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\ContractTemplateController;
-use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PublicFormController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/dashboard')->name('home');
+Route::get('/', function () {
+    return auth()->check()
+        ? redirect()->route('clients.index')
+        : redirect()->route('login');
+})->name('home');
 
 Route::get('/f/{token}', [PublicFormController::class, 'show'])->name('public-forms.show');
 Route::post('/f/{token}', [PublicFormController::class, 'store'])->name('public-forms.store');
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', DashboardController::class)->name('dashboard');
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::redirect('dashboard', '/clients')->name('dashboard');
 
     Route::get('templates', [ContractTemplateController::class, 'index'])->name('templates.index');
     Route::post('templates', [ContractTemplateController::class, 'store'])->name('templates.store');
@@ -42,6 +46,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('contracts/{contract}/link', [ContractController::class, 'refreshLink'])->name('contracts.link');
     Route::get('contracts/{contract}/download', [ContractController::class, 'download'])->name('contracts.download');
     Route::delete('contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');
+
+    Route::middleware('admin')->group(function () {
+        Route::get('users', [UserController::class, 'index'])->name('users.index');
+        Route::get('users/create', [UserController::class, 'create'])->name('users.create');
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::get('users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::patch('users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
+    });
 });
 
 require __DIR__.'/settings.php';

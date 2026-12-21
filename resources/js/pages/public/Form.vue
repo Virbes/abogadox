@@ -34,8 +34,8 @@ const genderValues = reactive(
 <template>
     <Head title="Formulario de contrato" />
 
-    <div class="rounded-xl border bg-card p-6 shadow-sm">
-        <h1 class="text-xl font-semibold">Datos para tu contrato</h1>
+    <div class="rounded-lg border bg-card p-4 sm:p-6">
+        <h1 class="text-2xl sm:text-3xl">Datos para tu contrato</h1>
         <p class="mt-1 text-sm text-muted-foreground">
             <template v-if="editing">
                 {{ client_name }}, revisa y corrige los datos. Luego envía el
@@ -73,9 +73,8 @@ const genderValues = reactive(
                     :name="`data[${field.name}]`"
                     rows="2"
                     required
-                    class="border-input min-h-16 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
-                    >{{ field.value }}</textarea
-                >
+                    class="min-h-16 w-full rounded-sm border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    >{{ field.value }}</textarea>
                 <InputError :message="errors[`data.${field.name}`]" />
             </div>
             <Button type="submit" class="w-full" :disabled="processing">

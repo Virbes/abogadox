@@ -2,7 +2,9 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import ContractExportButtons from '@/components/ContractExportButtons.vue';
+import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,6 +21,7 @@ import {
     show as showContract,
 } from '@/routes/contracts';
 import { sample, store, zip } from '@/routes/contracts/bulk';
+import { index as templatesIndex } from '@/routes/templates';
 
 const props = defineProps<{
     templates: Array<{ id: number; name: string }>;
@@ -53,19 +56,21 @@ const sampleUrl = computed(() =>
 <template>
     <Head title="Contratos desde Excel" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <div>
-            <h1 class="text-xl font-semibold">Contratos desde Excel</h1>
-        </div>
+    <div class="flex h-full flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+        <PageHeader
+            title="Excel"
+        />
 
-        <div
+        <EmptyState
             v-if="templates.length === 0"
-            class="text-sm text-muted-foreground"
+            title="Aún no hay plantillas. Sube una para generar contratos desde Excel."
         >
-            Primero sube una plantilla.
-        </div>
+            <Button as-child>
+                <Link :href="templatesIndex()">Ir a plantillas</Link>
+            </Button>
+        </EmptyState>
 
-        <div v-else class="max-w-xl space-y-4 rounded-xl border p-4">
+        <div v-else class="max-w-xl space-y-4 rounded-lg border bg-card p-4">
             <div class="grid gap-2">
                 <Label for="contract_template_id">Plantilla</Label>
                 <Select
@@ -120,7 +125,10 @@ const sampleUrl = computed(() =>
         </div>
 
         <div v-if="result" class="space-y-4">
-            <div v-if="result.errors.length > 0" class="rounded-xl border p-4">
+            <div
+                v-if="result.errors.length > 0"
+                class="rounded-lg border bg-card p-4"
+            >
                 <h2 class="mb-3 font-medium">Filas con error</h2>
                 <ul class="space-y-1 text-sm">
                     <li v-for="error in result.errors" :key="error.row">
@@ -129,18 +137,21 @@ const sampleUrl = computed(() =>
                 </ul>
             </div>
 
-            <div v-if="result.created.length > 0" class="rounded-xl border p-4">
+            <div
+                v-if="result.created.length > 0"
+                class="rounded-lg border bg-card p-4"
+            >
                 <div
                     class="mb-3 flex flex-wrap items-center justify-between gap-3"
                 >
                     <h2 class="font-medium">Contratos generados</h2>
                     <div class="flex flex-wrap gap-2">
                         <Button variant="outline" as-child>
-                            <a :href="zip.url()">ZIP Word</a>
+                            <a :href="zip.url()">Descargar ZIP Word</a>
                         </Button>
                         <Button variant="outline" as-child>
                             <a :href="zip.url({ query: { format: 'pdf' } })">
-                                ZIP PDF
+                                Descargar ZIP PDF
                             </a>
                         </Button>
                     </div>
@@ -149,11 +160,11 @@ const sampleUrl = computed(() =>
                     <li
                         v-for="contract in result.created"
                         :key="contract.id"
-                        class="flex items-center justify-between gap-3"
+                        class="flex flex-wrap items-center justify-between gap-3"
                     >
                         <Link
                             :href="showContract(contract.id)"
-                            class="hover:underline"
+                            class="text-primary hover:underline"
                         >
                             {{ contract.client_name }}
                         </Link>

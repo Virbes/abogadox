@@ -2,6 +2,7 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { computed, reactive, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -76,9 +77,7 @@ defineOptions({
     },
 });
 
-const genderPair = (
-    text: string,
-): { male: string; female: string } | null => {
+const genderPair = (text: string): { male: string; female: string } | null => {
     const trimmed = text.trim();
     const lower = trimmed.toLowerCase();
     const pairs: Record<string, { male: string; female: string }> = {
@@ -151,8 +150,9 @@ const partLabel = (part: string): string => {
 
 const fieldCount = computed(
     () =>
-        Object.values(decisions).filter((decision) => decision.action === 'field')
-            .length,
+        Object.values(decisions).filter(
+            (decision) => decision.action === 'field',
+        ).length,
 );
 
 const displayText = (text: string): string => {
@@ -235,24 +235,26 @@ watch(decisions, syncFieldKeys, { deep: true, immediate: true });
 <template>
     <Head title="Revisar plantilla" />
 
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <div>
-            <h1 class="text-xl font-semibold">Revisar {{ templateName }}</h1>
-            <p
-                v-if="editingTemplateId"
-                class="text-sm text-muted-foreground"
-            >
-                Estás editando esta plantilla. Al guardar se reemplazan sus
-                campos.
-            </p>
-        </div>
+    <div class="flex h-full flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+        <PageHeader
+            :title="`Revisar ${templateName}`"
+            :description="
+                editingTemplateId
+                    ? 'Estás editando esta plantilla. Al guardar se reemplazan sus campos.'
+                    : undefined
+            "
+        />
 
         <p
             v-if="placeholders.length > 0"
-            class="rounded-xl border p-4 text-sm"
+            class="rounded-lg border bg-card p-4 text-sm"
         >
             El archivo ya trae estos marcadores:
-            {{ placeholders.map((placeholder) => '${' + placeholder + '}').join(', ') }}
+            {{
+                placeholders
+                    .map((placeholder) => '${' + placeholder + '}')
+                    .join(', ')
+            }}
         </p>
 
         <Form
@@ -266,19 +268,21 @@ watch(decisions, syncFieldKeys, { deep: true, immediate: true });
                 <div
                     v-for="candidate in candidates"
                     :key="candidate.id"
-                    class="space-y-3 rounded-xl border p-4"
+                    class="space-y-3 rounded-lg border bg-card p-4"
                 >
                     <div
                         class="grid gap-3 md:grid-cols-[1fr_160px_220px_180px]"
                     >
                         <div>
-                            <p class="whitespace-pre-wrap text-sm font-medium">
+                            <p class="text-sm font-medium whitespace-pre-wrap">
                                 {{ displayText(candidate.text) }}
                             </p>
                             <p class="text-xs text-muted-foreground">
                                 Aparece {{ candidate.occurrences }}
                                 {{
-                                    candidate.occurrences === 1 ? 'vez' : 'veces'
+                                    candidate.occurrences === 1
+                                        ? 'vez'
+                                        : 'veces'
                                 }}
                             </p>
                         </div>
@@ -360,9 +364,7 @@ watch(decisions, syncFieldKeys, { deep: true, immediate: true });
                                 :name="`decisions[${candidate.id}][fill_mode]`"
                                 :value="decisions[candidate.id].fill_mode"
                             />
-                            <Select
-                                v-model="decisions[candidate.id].fill_mode"
-                            >
+                            <Select v-model="decisions[candidate.id].fill_mode">
                                 <SelectTrigger
                                     :id="`fill-${candidate.id}`"
                                     class="w-full"
@@ -380,7 +382,9 @@ watch(decisions, syncFieldKeys, { deep: true, immediate: true });
                             </Select>
                         </div>
                         <div
-                            v-if="decisions[candidate.id].fill_mode === 'gender'"
+                            v-if="
+                                decisions[candidate.id].fill_mode === 'gender'
+                            "
                             class="grid gap-2"
                         >
                             <Label :for="`male-${candidate.id}`"
@@ -395,7 +399,9 @@ watch(decisions, syncFieldKeys, { deep: true, immediate: true });
                             />
                         </div>
                         <div
-                            v-if="decisions[candidate.id].fill_mode === 'gender'"
+                            v-if="
+                                decisions[candidate.id].fill_mode === 'gender'
+                            "
                             class="grid gap-2"
                         >
                             <Label :for="`female-${candidate.id}`"
@@ -444,9 +450,9 @@ watch(decisions, syncFieldKeys, { deep: true, immediate: true });
             <div
                 v-for="part in preview"
                 :key="part.part"
-                class="rounded-xl border p-4"
+                class="rounded-lg border bg-card p-4"
             >
-                <p class="mb-3 text-xs tracking-wide text-muted-foreground uppercase">
+                <p class="mb-3 text-xs text-muted-foreground">
                     {{ partLabel(part.part) }}
                 </p>
                 <div class="space-y-3 text-sm leading-6">
@@ -456,13 +462,16 @@ watch(decisions, syncFieldKeys, { deep: true, immediate: true });
                         class="whitespace-pre-wrap"
                     >
                         <template
-                            v-for="(segment, segmentIndex) in paragraph.segments"
+                            v-for="(
+                                segment, segmentIndex
+                            ) in paragraph.segments"
                             :key="segmentIndex"
                         >
                             <mark
                                 v-if="segment.candidate_id"
                                 class="rounded-sm bg-yellow-200 px-0.5 text-black"
-                            >{{ segment.text }}</mark>
+                                >{{ segment.text }}</mark
+                            >
                             <span v-else>{{ segment.text }}</span>
                         </template>
                     </p>

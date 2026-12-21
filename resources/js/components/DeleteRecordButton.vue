@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { Button } from '@/components/ui/button';
+import ConfirmActionButton from '@/components/ConfirmActionButton.vue';
 
 const props = defineProps<{
     url: string;
@@ -8,10 +8,6 @@ const props = defineProps<{
 }>();
 
 function destroy(): void {
-    if (!window.confirm(props.confirmMessage)) {
-        return;
-    }
-
     router.delete(props.url, {
         preserveScroll: true,
     });
@@ -19,7 +15,12 @@ function destroy(): void {
 </script>
 
 <template>
-    <Button type="button" variant="destructive" size="sm" @click="destroy">
-        Eliminar
-    </Button>
+    <ConfirmActionButton
+        label="Eliminar"
+        title="Eliminar"
+        :description="confirmMessage"
+        confirm-label="Eliminar"
+        tone="destructive"
+        @confirm="destroy"
+    />
 </template>

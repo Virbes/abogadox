@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import { FileSpreadsheet, FileText, Files, LayoutGrid, Users } from '@lucide/vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import { FileSpreadsheet, FileText, Files, UserCog, Users } from '@lucide/vue';
+import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -14,39 +15,51 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
 import { index as clientsIndex } from '@/routes/clients';
-import { bulk as contractsBulk, index as contractsIndex } from '@/routes/contracts';
+import {
+    bulk as contractsBulk,
+    index as contractsIndex,
+} from '@/routes/contracts';
 import { index as templatesIndex } from '@/routes/templates';
+import { index as usersIndex } from '@/routes/users';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Inicio',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-    {
-        title: 'Clientes',
-        href: clientsIndex(),
-        icon: Users,
-    },
-    {
-        title: 'Contratos',
-        href: contractsIndex(),
-        icon: FileText,
-    },
-    {
-        title: 'Excel',
-        href: contractsBulk(),
-        icon: FileSpreadsheet,
-    },
-    {
-        title: 'Plantillas',
-        href: templatesIndex(),
-        icon: Files,
-    },
-];
+const page = usePage();
+
+const mainNavItems = computed<NavItem[]>(() => {
+    const items: NavItem[] = [
+        {
+            title: 'Clientes',
+            href: clientsIndex(),
+            icon: Users,
+        },
+        {
+            title: 'Contratos',
+            href: contractsIndex(),
+            icon: FileText,
+        },
+        {
+            title: 'Excel',
+            href: contractsBulk(),
+            icon: FileSpreadsheet,
+        },
+        {
+            title: 'Plantillas',
+            href: templatesIndex(),
+            icon: Files,
+        },
+    ];
+
+    if (page.props.auth.user?.is_admin) {
+        items.push({
+            title: 'Usuarios',
+            href: usersIndex(),
+            icon: UserCog,
+        });
+    }
+
+    return items;
+});
 
 const footerNavItems: NavItem[] = [];
 </script>
@@ -57,7 +70,7 @@ const footerNavItems: NavItem[] = [];
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
-                        <Link :href="dashboard()">
+                        <Link :href="clientsIndex()">
                             <AppLogo />
                         </Link>
                     </SidebarMenuButton>
