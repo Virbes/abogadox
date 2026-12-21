@@ -315,7 +315,10 @@ class ContractFlowTest extends TestCase
 
         $this->get(route('public-forms.show', $submitted->token))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('public/Closed'));
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('public/Closed')
+                ->where('success', true)
+                ->missing('message'));
 
         $this->actingAs($user)
             ->post(route('contracts.link', $contract))

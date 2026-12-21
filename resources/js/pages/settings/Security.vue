@@ -107,7 +107,7 @@ defineOptions({
         </Form>
     </div>
 
-    <ManageTwoFactor
+    <!-- <ManageTwoFactor
         :canManageTwoFactor="canManageTwoFactor"
         :requiresConfirmation="requiresConfirmation"
         :twoFactorEnabled="twoFactorEnabled"
@@ -116,5 +116,5 @@ defineOptions({
     <ManagePasskeys
         :canManagePasskeys="canManagePasskeys"
         :passkeys="passkeys"
-    />
+    /> -->
 </template>

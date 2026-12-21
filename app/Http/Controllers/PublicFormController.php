@@ -19,7 +19,7 @@ class PublicFormController extends Controller
         if ($formRequest->isSubmitted()) {
             return Inertia::render('public/Closed', [
                 'title' => 'Formulario enviado',
-                'message' => 'Tus datos se guardaron. El abogado revisará el contrato.',
+                'success' => true,
             ]);
         }
 
@@ -27,6 +27,7 @@ class PublicFormController extends Controller
             return Inertia::render('public/Closed', [
                 'title' => 'Enlace vencido',
                 'message' => 'Este enlace ya expiró. Pide al abogado un enlace nuevo.',
+                'success' => false,
             ]);
         }
 

@@ -19,10 +19,10 @@ const sidebarNavItems: NavItem[] = [
         title: 'Seguridad',
         href: editSecurity(),
     },
-    {
-        title: 'Apariencia',
-        href: editAppearance(),
-    },
+    // {
+    //     title: 'Apariencia',
+    //     href: editAppearance(),
+    // },
 ];
 
 const { isCurrentOrParentUrl } = useCurrentUrl();

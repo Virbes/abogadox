@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { reactive } from 'vue';
+import { toast } from 'vue-sonner';
 import ContractExportButtons from '@/components/ContractExportButtons.vue';
 import GenderChoice from '@/components/GenderChoice.vue';
 import InputError from '@/components/InputError.vue';
@@ -48,8 +49,39 @@ defineOptions({
     },
 });
 
+function copyWithFallback(url: string): void {
+    const input = document.createElement('textarea');
+    input.value = url;
+    input.setAttribute('readonly', '');
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    document.body.appendChild(input);
+    input.select();
+    const copied = document.execCommand('copy');
+    document.body.removeChild(input);
+
+    if (!copied) {
+        throw new Error('copy failed');
+    }
+}
+
 async function copyLink(url: string): Promise<void> {
-    await navigator.clipboard.writeText(url);
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(url);
+        } else {
+            copyWithFallback(url);
+        }
+
+        toast.success('Se copió el enlace');
+    } catch {
+        try {
+            copyWithFallback(url);
+            toast.success('Se copió el enlace');
+        } catch {
+            toast.error('No se pudo copiar el enlace');
+        }
+    }
 }
 
 const genderValues = reactive(
