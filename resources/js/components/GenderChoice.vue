@@ -24,7 +24,10 @@ const selected = computed({
     get: (): string => {
         const value = props.modelValue.trim().toLowerCase();
 
-        if (value === props.maleText.trim().toLowerCase() || value === 'hombre') {
+        if (
+            value === props.maleText.trim().toLowerCase() ||
+            value === 'hombre'
+        ) {
             return props.maleText;
         }
 
