@@ -3,7 +3,6 @@ import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
@@ -11,11 +10,6 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                }),
-            ],
         }),
         inertia(),
         tailwindcss(),
@@ -39,7 +33,8 @@ export default defineConfig({
             host: 'localhost', // Donde el NAVEGADOR encuentra a Vite
         },
         watch: {
-            // usePolling: true, // Solo si el proyecto está en /mnt/c y no detecta cambios
+            usePolling: true,
+            interval: 1000,
             ignored: [
                 '**/.agents/**',
                 '**/.claude/**',
