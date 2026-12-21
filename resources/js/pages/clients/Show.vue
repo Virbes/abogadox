@@ -1,15 +1,24 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import DeleteRecordButton from '@/components/DeleteRecordButton.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { index as clientsIndex } from '@/routes/clients';
 import { store as storeContract } from '@/routes/clients/contracts';
-import { show as showContract } from '@/routes/contracts';
+import { destroy, show as showContract } from '@/routes/contracts';
 import { index as templatesIndex } from '@/routes/templates';
 
-defineProps<{
+const props = defineProps<{
     client: {
         id: number;
         name: string;
@@ -24,6 +33,8 @@ defineProps<{
     }>;
     templates: Array<{ id: number; name: string }>;
 }>();
+
+const templateId = ref(String(props.templates[0]?.id ?? ''));
 
 defineOptions({
     layout: {
@@ -74,20 +85,25 @@ const statusLabel: Record<string, string> = {
             >
                 <div class="grid gap-2">
                     <Label for="contract_template_id">Plantilla</Label>
-                    <select
-                        id="contract_template_id"
+                    <input
+                        type="hidden"
                         name="contract_template_id"
-                        class="h-9 rounded-md border bg-background px-3 text-sm"
-                        required
-                    >
-                        <option
-                            v-for="template in templates"
-                            :key="template.id"
-                            :value="template.id"
-                        >
-                            {{ template.name }}
-                        </option>
-                    </select>
+                        :value="templateId"
+                    />
+                    <Select v-model="templateId">
+                        <SelectTrigger id="contract_template_id" class="w-full">
+                            <SelectValue placeholder="Elige una plantilla" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="template in templates"
+                                :key="template.id"
+                                :value="String(template.id)"
+                            >
+                                {{ template.name }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
                     <InputError :message="errors.contract_template_id" />
                 </div>
                 <Button type="submit" :disabled="processing">
@@ -104,21 +120,54 @@ const statusLabel: Record<string, string> = {
             >
                 Este cliente todavía no tiene contratos.
             </p>
-            <div v-else class="space-y-2">
-                <Link
-                    v-for="contract in contracts"
-                    :key="contract.id"
-                    :href="showContract(contract.id)"
-                    class="flex items-center justify-between rounded-xl border px-4 py-3 hover:bg-muted/40"
-                >
-                    <span>
-                        {{ contract.template_name }} ·
-                        {{ contract.created_at }}
-                    </span>
-                    <Badge variant="secondary">
-                        {{ statusLabel[contract.status] ?? contract.status }}
-                    </Badge>
-                </Link>
+            <div v-else class="overflow-hidden rounded-xl border">
+                <table class="w-full text-sm">
+                    <thead class="bg-muted/50 text-left">
+                        <tr>
+                            <th class="px-4 py-3 font-medium">Plantilla</th>
+                            <th class="px-4 py-3 font-medium">Estado</th>
+                            <th class="px-4 py-3 font-medium">Fecha</th>
+                            <th class="px-4 py-3 font-medium">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="contract in contracts"
+                            :key="contract.id"
+                            class="border-t"
+                        >
+                            <td class="px-4 py-3 font-medium">
+                                {{ contract.template_name }}
+                            </td>
+                            <td class="px-4 py-3">
+                                <Badge variant="secondary">
+                                    {{
+                                        statusLabel[contract.status] ??
+                                        contract.status
+                                    }}
+                                </Badge>
+                            </td>
+                            <td class="px-4 py-3">{{ contract.created_at }}</td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        as-child
+                                        size="sm"
+                                        variant="outline"
+                                    >
+                                        <Link :href="showContract(contract.id)">
+                                            Ver detalle
+                                        </Link>
+                                    </Button>
+                                    <DeleteRecordButton
+                                        :url="destroy.url(contract.id)"
+                                        confirm-message="¿Eliminar este contrato?"
+                                    />
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>

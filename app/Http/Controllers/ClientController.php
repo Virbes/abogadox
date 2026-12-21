@@ -57,7 +57,7 @@ class ClientController extends Controller
 
     public function show(Client $client): Response
     {
-        $client->load(['contracts.template', 'contracts.formRequests']);
+        $client->load(['contracts.template']);
 
         return Inertia::render('clients/Show', [
             'client' => [

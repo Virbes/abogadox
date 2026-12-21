@@ -1,21 +1,34 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { reactive } from 'vue';
+import GenderChoice from '@/components/GenderChoice.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { store } from '@/routes/public-forms';
 
-defineProps<{
+const props = defineProps<{
     token: string;
     client_name: string;
     editing: boolean;
     fields: Array<{
         name: string;
         label: string;
+        type: string;
         sample_text: string | null;
+        male_text: string | null;
+        female_text: string | null;
         value: string;
     }>;
 }>();
+
+const genderValues = reactive(
+    Object.fromEntries(
+        props.fields
+            .filter((field) => field.type === 'gender')
+            .map((field) => [field.name, field.value]),
+    ) as Record<string, string>,
+);
 </script>
 
 <template>
@@ -46,7 +59,16 @@ defineProps<{
                 >
                     Ejemplo: {{ field.sample_text }}
                 </p>
+                <GenderChoice
+                    v-if="field.type === 'gender'"
+                    :id="field.name"
+                    :name="`data[${field.name}]`"
+                    :male-text="field.male_text ?? ''"
+                    :female-text="field.female_text ?? ''"
+                    v-model="genderValues[field.name]"
+                />
                 <textarea
+                    v-else
                     :id="field.name"
                     :name="`data[${field.name}]`"
                     rows="2"

@@ -208,14 +208,14 @@ class YellowHighlightTemplateTest extends TestCase
             ->get(route('templates.review', $draft))
             ->assertOk();
 
-        $this->actingAs($user)
+        $confirm = $this->actingAs($user)
             ->post(route('templates.confirm', $draft), [
                 'decisions' => $decisions,
-            ])
-            ->assertRedirect(route('templates.index'));
+            ]);
 
         $template = ContractTemplate::query()->first();
         $this->assertNotNull($template);
+        $confirm->assertRedirect(route('templates.show', $template));
         $this->assertSame(['buyer_name'], $template->fieldNames());
         $this->assertSame('Nombre del adquirente', $template->fields[0]['label']);
         $this->assertSame('Flor de María', $template->fields[0]['sample_text']);

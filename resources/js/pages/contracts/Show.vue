@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import { reactive } from 'vue';
+import ContractExportButtons from '@/components/ContractExportButtons.vue';
+import GenderChoice from '@/components/GenderChoice.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { show as showClient } from '@/routes/clients';
-import {
-    download,
-    index as contractsIndex,
-    link,
-    update,
-} from '@/routes/contracts';
+import { index as contractsIndex, link, update } from '@/routes/contracts';
 
-defineProps<{
+const props = defineProps<{
     contract: {
         id: number;
         status: string;
@@ -23,7 +21,10 @@ defineProps<{
     fields: Array<{
         name: string;
         label: string;
+        type: string;
         sample_text: string | null;
+        male_text: string | null;
+        female_text: string | null;
         value: string | null;
     }>;
     form_request: {
@@ -55,6 +56,14 @@ const statusLabel: Record<string, string> = {
 async function copyLink(url: string): Promise<void> {
     await navigator.clipboard.writeText(url);
 }
+
+const genderValues = reactive(
+    Object.fromEntries(
+        props.fields
+            .filter((field) => field.type === 'gender')
+            .map((field) => [field.name, field.value ?? '']),
+    ) as Record<string, string>,
+);
 </script>
 
 <template>
@@ -84,7 +93,7 @@ async function copyLink(url: string): Promise<void> {
         <div class="space-y-3 rounded-xl border p-4">
             <h2 class="font-medium">Enlace para el cliente</h2>
             <template v-if="form_request">
-                <p class="break-all text-sm">{{ form_request.url }}</p>
+                <p class="text-sm break-all">{{ form_request.url }}</p>
                 <p class="text-sm text-muted-foreground">
                     Vence el {{ form_request.expires_at }}
                     <span v-if="form_request.submitted">
@@ -119,11 +128,12 @@ async function copyLink(url: string): Promise<void> {
         </div>
 
         <div class="rounded-xl border p-4">
-            <div class="mb-3 flex items-center justify-between gap-3">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h2 class="font-medium">Datos del contrato</h2>
-                <Button v-if="contract.can_download" as-child>
-                    <a :href="download.url(contract.id)">Descargar .docx</a>
-                </Button>
+                <ContractExportButtons
+                    v-if="contract.can_download"
+                    :contract-id="contract.id"
+                />
             </div>
             <Form
                 v-bind="update.form(contract.id)"
@@ -137,14 +147,22 @@ async function copyLink(url: string): Promise<void> {
                         class="grid gap-2"
                     >
                         <Label :for="field.name">{{ field.label }}</Label>
+                        <GenderChoice
+                            v-if="field.type === 'gender'"
+                            :id="field.name"
+                            :name="`data[${field.name}]`"
+                            :male-text="field.male_text ?? ''"
+                            :female-text="field.female_text ?? ''"
+                            v-model="genderValues[field.name]"
+                        />
                         <textarea
+                            v-else
                             :id="field.name"
                             :name="`data[${field.name}]`"
                             rows="2"
                             required
-                            class="border-input min-h-16 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
-                            >{{ field.value ?? '' }}</textarea
-                        >
+                            class="min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+                            >{{ field.value ?? '' }}</textarea>
                         <InputError :message="errors[`data.${field.name}`]" />
                     </div>
                 </div>

@@ -7,12 +7,15 @@ use App\Models\Client;
 use App\Models\Contract;
 use App\Models\FormRequest;
 use App\Services\ContractDocumentService;
+use App\Services\ContractPdfConverter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ContractController extends Controller
@@ -71,7 +74,10 @@ class ContractController extends Controller
             return [
                 'name' => $field['name'],
                 'label' => $field['label'],
+                'type' => $field['type'],
                 'sample_text' => $field['sample_text'] ?? null,
+                'male_text' => $field['male_text'] ?? null,
+                'female_text' => $field['female_text'] ?? null,
                 'value' => $value,
             ];
         });
@@ -114,7 +120,7 @@ class ContractController extends Controller
         $validated = $request->validate($rules, $messages);
 
         $contract->update([
-            'data' => $validated['data'],
+            'data' => $contract->template->normalizeSubmittedData($validated['data']),
             'status' => ContractStatus::Completed,
         ]);
 
@@ -146,16 +152,40 @@ class ContractController extends Controller
         return to_route('contracts.show', $contract);
     }
 
-    public function download(Contract $contract): StreamedResponse
+    public function download(Request $request, Contract $contract, ContractPdfConverter $pdf): StreamedResponse|BinaryFileResponse|RedirectResponse
     {
         $contract->loadMissing('client');
 
         abort_unless(filled($contract->generated_file_path), 404);
         abort_unless(Storage::disk('local')->exists($contract->generated_file_path), 404);
 
-        $filename = Str::slug($contract->client->name.'-contrato-'.$contract->id).'.docx';
+        $validated = $request->validate([
+            'format' => ['nullable', 'in:docx,pdf'],
+        ], [
+            'format.in' => 'El formato debe ser Word o PDF.',
+        ]);
+        $format = is_string($validated['format'] ?? null) ? $validated['format'] : 'docx';
 
-        return Storage::disk('local')->download($contract->generated_file_path, $filename);
+        $basename = Str::slug($contract->client->name.'-contrato-'.$contract->id);
+
+        if ($format === 'docx') {
+            return Storage::disk('local')->download($contract->generated_file_path, $basename.'.docx');
+        }
+
+        try {
+            $pdfPath = $pdf->convert(Storage::disk('local')->path($contract->generated_file_path));
+        } catch (RuntimeException) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'No se pudo generar el PDF.',
+            ]);
+
+            return back(fallback: route('contracts.show', $contract));
+        }
+
+        return response()->download($pdfPath, $basename.'.pdf', [
+            'Content-Type' => 'application/pdf',
+        ])->deleteFileAfterSend(true);
     }
 
     public function destroy(Contract $contract): RedirectResponse
@@ -171,7 +201,7 @@ class ContractController extends Controller
             'message' => 'Contrato eliminado.',
         ]);
 
-        return to_route('contracts.index');
+        return back(fallback: route('contracts.index'));
     }
 
     private function createFormRequest(Contract $contract): FormRequest

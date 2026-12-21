@@ -161,6 +161,31 @@ class ContractBulkTest extends TestCase
         unlink($docx);
     }
 
+    public function test_lawyer_can_open_a_template_detail_page(): void
+    {
+        $user = User::factory()->create();
+        $template = ContractTemplate::factory()->create(['name' => 'Arrendamiento']);
+
+        $this->actingAs($user)
+            ->get(route('templates.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('templates/Index')
+                ->has('templates', 1)
+                ->where('templates.0.name', 'Arrendamiento')
+                ->where('templates.0.fields_count', 3)
+                ->missing('templates.0.fields'));
+
+        $this->actingAs($user)
+            ->get(route('templates.show', $template))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('templates/Show')
+                ->where('template.name', 'Arrendamiento')
+                ->has('template.fields', 3)
+                ->where('template.fields.0.label', 'Client Name'));
+    }
+
     public function test_lawyer_can_update_field_labels(): void
     {
         $user = User::factory()->create();
@@ -174,7 +199,7 @@ class ContractBulkTest extends TestCase
                     ['name' => 'monthly_rent', 'label' => 'Renta mensual'],
                 ],
             ])
-            ->assertRedirect(route('templates.index'));
+            ->assertRedirect(route('templates.show', $template));
 
         $template->refresh();
 

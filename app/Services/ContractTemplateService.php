@@ -64,7 +64,7 @@ class ContractTemplateService
     /**
      * @return array{draft: string, detection: HighlightedTemplate}
      */
-    public function startDraft(UploadedFile $file, string $name): array
+    public function startDraft(UploadedFile $file, string $name, ?int $templateId = null): array
     {
         $sourcePath = $file->getRealPath();
 
@@ -90,6 +90,7 @@ class ContractTemplateService
         Storage::disk('local')->put($this->draftDocxPath($draft), $contents);
         Storage::disk('local')->put($this->draftJsonPath($draft), json_encode([
             'name' => $name,
+            'template_id' => $templateId,
             'candidates' => $detection->candidateArrays(),
             'placeholders' => $detection->placeholders,
             'preview' => $detection->preview,
@@ -104,6 +105,7 @@ class ContractTemplateService
     /**
      * @return array{
      *     name: string,
+     *     template_id?: int|null,
      *     candidates: list<array{id: string, text: string, occurrences: int, suggested_action: string, locations: list<array{part: string, paragraph: int, runs: list<int>}>}>,
      *     placeholders: list<string>,
      *     preview: list<array{part: string, paragraphs: list<array{segments: list<array{text: string, candidate_id: string|null}>}>}>
@@ -117,14 +119,14 @@ class ContractTemplateService
             throw new InvalidContractTemplateException('The template draft was not found.');
         }
 
-        /** @var array{name: string, candidates: list<array{id: string, text: string, occurrences: int, suggested_action: string, locations: list<array{part: string, paragraph: int, runs: list<int>}>}>, placeholders: list<string>, preview: list<array{part: string, paragraphs: list<array{segments: list<array{text: string, candidate_id: string|null}>}>}>} $payload */
+        /** @var array{name: string, template_id?: int|null, candidates: list<array{id: string, text: string, occurrences: int, suggested_action: string, locations: list<array{part: string, paragraph: int, runs: list<int>}>}>, placeholders: list<string>, preview: list<array{part: string, paragraphs: list<array{segments: list<array{text: string, candidate_id: string|null}>}>}>} $payload */
         $payload = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
 
         return $payload;
     }
 
     /**
-     * @param  array<string, array{action: string, name?: string|null, label?: string|null}>  $decisions
+     * @param  array<string, array{action: string, name?: string|null, label?: string|null, fill_mode?: string|null, male_text?: string|null, female_text?: string|null}>  $decisions
      */
     public function confirmDraft(string $draft, array $decisions): ContractTemplate
     {
@@ -189,11 +191,15 @@ class ContractTemplateService
 
             $fieldName = (string) $decision['name'];
 
+            $isGender = $decision['fill_mode'] === 'gender';
+
             $fields[] = [
                 'name' => $fieldName,
                 'label' => $decision['label'] ?: str($fieldName)->replace('_', ' ')->headline()->toString(),
-                'type' => 'text',
+                'type' => $isGender ? 'gender' : 'text',
                 'sample_text' => $candidate['text'],
+                'male_text' => $isGender ? $decision['male_text'] : null,
+                'female_text' => $isGender ? $decision['female_text'] : null,
             ];
         }
 
@@ -215,12 +221,39 @@ class ContractTemplateService
             ];
         }
 
-        $template = ContractTemplate::query()->create([
-            'name' => $payload['name'],
-            'file_path' => $preparedStored,
-            'original_file_path' => $originalStored,
-            'fields' => $fields,
-        ]);
+        $existing = isset($payload['template_id'])
+            ? ContractTemplate::query()->find($payload['template_id'])
+            : null;
+
+        if ($existing !== null && $existing->contracts()->exists()) {
+            Storage::disk('local')->delete([$originalStored, $preparedStored]);
+
+            throw new InvalidContractTemplateException('The template already has contracts.');
+        }
+
+        if ($existing !== null) {
+            $previousPaths = array_values(array_unique(array_filter([
+                $existing->file_path,
+                $existing->original_file_path,
+            ])));
+
+            $existing->update([
+                'name' => $payload['name'],
+                'file_path' => $preparedStored,
+                'original_file_path' => $originalStored,
+                'fields' => $fields,
+            ]);
+
+            Storage::disk('local')->delete($previousPaths);
+            $template = $existing->refresh();
+        } else {
+            $template = ContractTemplate::query()->create([
+                'name' => $payload['name'],
+                'file_path' => $preparedStored,
+                'original_file_path' => $originalStored,
+                'fields' => $fields,
+            ]);
+        }
 
         Storage::disk('local')->delete([
             $this->draftDocxPath($draft),
@@ -378,8 +411,8 @@ class ContractTemplateService
 
     /**
      * @param  list<array{id: string, text: string, occurrences: int, suggested_action: string, locations: list<array{part: string, paragraph: int, runs: list<int>}>}>  $candidates
-     * @param  array<string, array{action: string, name?: string|null, label?: string|null}>  $decisions
-     * @return array<string, array{action: string, name: string|null, label: string|null}>
+     * @param  array<string, array{action: string, name?: string|null, label?: string|null, fill_mode?: string|null, male_text?: string|null, female_text?: string|null}>  $decisions
+     * @return array<string, array{action: string, name: string|null, label: string|null, fill_mode: string, male_text: string|null, female_text: string|null}>
      */
     private function normalizeDecisions(array $candidates, array $decisions, bool $hasExistingPlaceholders): array
     {
@@ -401,6 +434,9 @@ class ContractTemplateService
 
             $name = isset($decision['name']) ? trim((string) $decision['name']) : '';
             $label = isset($decision['label']) ? trim((string) $decision['label']) : '';
+            $fillMode = isset($decision['fill_mode']) ? trim((string) $decision['fill_mode']) : 'user';
+            $maleText = isset($decision['male_text']) ? trim((string) $decision['male_text']) : '';
+            $femaleText = isset($decision['female_text']) ? trim((string) $decision['female_text']) : '';
 
             if ($action === 'field') {
                 if (preg_match('/^[a-z][a-z0-9_]*$/', $name) !== 1) {
@@ -411,16 +447,39 @@ class ContractTemplateService
                     throw new InvalidContractTemplateException('Field names must be unique.');
                 }
 
+                if (! in_array($fillMode, ['user', 'gender'], true)) {
+                    throw new InvalidContractTemplateException('Every field must say who fills it.');
+                }
+
+                if ($fillMode === 'gender') {
+                    if ($maleText === '' || $femaleText === '') {
+                        throw new InvalidContractTemplateException('Gender fields need a word for a man and a word for a woman.');
+                    }
+
+                    if (mb_strtolower($maleText) === mb_strtolower($femaleText)) {
+                        throw new InvalidContractTemplateException('Gender field words must be different.');
+                    }
+                } else {
+                    $maleText = '';
+                    $femaleText = '';
+                }
+
                 $usedNames[$name] = true;
             } else {
                 $name = '';
                 $label = '';
+                $fillMode = 'user';
+                $maleText = '';
+                $femaleText = '';
             }
 
             $normalized[$candidate['id']] = [
                 'action' => $action,
                 'name' => $name !== '' ? $name : null,
                 'label' => $label !== '' ? $label : null,
+                'fill_mode' => $fillMode,
+                'male_text' => $maleText !== '' ? $maleText : null,
+                'female_text' => $femaleText !== '' ? $femaleText : null,
             ];
         }
 

@@ -20,6 +20,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('templates', [ContractTemplateController::class, 'store'])->name('templates.store');
     Route::get('templates/review/{draft}', [ContractTemplateController::class, 'review'])->name('templates.review');
     Route::post('templates/review/{draft}', [ContractTemplateController::class, 'confirm'])->name('templates.confirm');
+    Route::get('templates/{template}', [ContractTemplateController::class, 'show'])->name('templates.show');
+    Route::post('templates/{template}/edit', [ContractTemplateController::class, 'edit'])->name('templates.edit');
     Route::post('templates/{template}/fields', [ContractTemplateController::class, 'updateFields'])->name('templates.fields.update');
     Route::delete('templates/{template}', [ContractTemplateController::class, 'destroy'])->name('templates.destroy');
 

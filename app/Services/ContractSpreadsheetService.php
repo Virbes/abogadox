@@ -8,6 +8,7 @@ use App\Imports\ContractRowsImport;
 use App\Models\Client;
 use App\Models\Contract;
 use App\Models\ContractTemplate;
+use App\Support\GenderField;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -18,7 +19,10 @@ use ZipArchive;
 
 class ContractSpreadsheetService
 {
-    public function __construct(private ContractDocumentService $documents) {}
+    public function __construct(
+        private ContractDocumentService $documents,
+        private ContractPdfConverter $pdf,
+    ) {}
 
     public function downloadSample(ContractTemplate $template): BinaryFileResponse
     {
@@ -80,7 +84,7 @@ class ContractSpreadsheetService
                 'name' => $values['cliente'],
             ]);
 
-            $data = $values;
+            $data = $template->normalizeSubmittedData($values);
             unset($data['cliente']);
 
             $contract = Contract::query()->create([
@@ -114,7 +118,7 @@ class ContractSpreadsheetService
     /**
      * @param  list<int>  $contractIds
      */
-    public function downloadZip(array $contractIds): BinaryFileResponse
+    public function downloadZip(array $contractIds, string $format = 'docx'): BinaryFileResponse
     {
         $contracts = Contract::query()
             ->with('client')
@@ -124,6 +128,10 @@ class ContractSpreadsheetService
 
         if ($contracts->isEmpty()) {
             abort(404);
+        }
+
+        if ($format === 'pdf') {
+            set_time_limit(max(120, $contracts->count() * 30));
         }
 
         $temporaryPath = tempnam(sys_get_temp_dir(), 'zip');
@@ -141,22 +149,45 @@ class ContractSpreadsheetService
             throw new RuntimeException('The ZIP file could not be created.');
         }
 
-        foreach ($contracts as $contract) {
-            $path = $contract->generated_file_path;
+        $temporaryPdfs = [];
 
-            if ($path === null || ! Storage::disk('local')->exists($path)) {
-                continue;
+        try {
+            foreach ($contracts as $contract) {
+                $path = $contract->generated_file_path;
+
+                if ($path === null || ! Storage::disk('local')->exists($path)) {
+                    continue;
+                }
+
+                $basename = Str::slug($contract->client->name.'-contrato-'.$contract->id);
+                $source = Storage::disk('local')->path($path);
+
+                if ($format === 'pdf') {
+                    $source = $this->pdf->convert($source);
+                    $temporaryPdfs[] = $source;
+                    $zip->addFile($source, $basename.'.pdf');
+
+                    continue;
+                }
+
+                $zip->addFile($source, $basename.'.docx');
             }
 
-            $zip->addFile(
-                Storage::disk('local')->path($path),
-                Str::slug($contract->client->name.'-contrato-'.$contract->id).'.docx',
-            );
+            $zip->close();
+        } catch (RuntimeException $exception) {
+            $zip->close();
+            @unlink($zipPath);
+
+            throw $exception;
+        } finally {
+            foreach ($temporaryPdfs as $temporaryPdf) {
+                @unlink($temporaryPdf);
+            }
         }
 
-        $zip->close();
+        $filename = $format === 'pdf' ? 'contratos-pdf.zip' : 'contratos.zip';
 
-        return response()->download($zipPath, 'contratos.zip')->deleteFileAfterSend(true);
+        return response()->download($zipPath, $filename)->deleteFileAfterSend(true);
     }
 
     /**
@@ -234,6 +265,8 @@ class ContractSpreadsheetService
                 $errors[] = 'Falta '.$label.'.';
             } elseif (mb_strlen($value) > 1000) {
                 $errors[] = $label.' es demasiado largo.';
+            } elseif (GenderField::isGender($field) && GenderField::resolve($field, $value) === null) {
+                $errors[] = GenderField::invalidMessage($field);
             }
         }
 

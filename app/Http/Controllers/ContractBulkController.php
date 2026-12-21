@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ContractBulkController extends Controller
@@ -64,11 +65,26 @@ class ContractBulkController extends Controller
         return to_route('contracts.bulk')->with('bulk_result', $result);
     }
 
-    public function zip(Request $request, ContractSpreadsheetService $spreadsheets): BinaryFileResponse
+    public function zip(Request $request, ContractSpreadsheetService $spreadsheets): BinaryFileResponse|RedirectResponse
     {
+        $format = $request->validate([
+            'format' => ['nullable', 'in:docx,pdf'],
+        ], [
+            'format.in' => 'El formato debe ser Word o PDF.',
+        ])['format'] ?? 'docx';
+
         /** @var list<int> $ids */
         $ids = $request->session()->get('bulk_contract_ids', []);
 
-        return $spreadsheets->downloadZip($ids);
+        try {
+            return $spreadsheets->downloadZip($ids, is_string($format) ? $format : 'docx');
+        } catch (RuntimeException) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'No se pudo generar el ZIP en PDF.',
+            ]);
+
+            return back(fallback: route('contracts.bulk'));
+        }
     }
 }

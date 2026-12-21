@@ -81,10 +81,17 @@ defineProps<{
                         <td class="px-4 py-3">{{ client.phone ?? '—' }}</td>
                         <td class="px-4 py-3">{{ client.contracts_count }}</td>
                         <td class="px-4 py-3">
-                            <DeleteRecordButton
-                                :url="destroy.url(client.id)"
-                                :confirm-message="`¿Eliminar a ${client.name}? También se eliminarán sus contratos.`"
-                            />
+                            <div class="flex flex-wrap items-center gap-2">
+                                <Button as-child size="sm" variant="outline">
+                                    <Link :href="show(client.id)">
+                                        Ver detalle
+                                    </Link>
+                                </Button>
+                                <DeleteRecordButton
+                                    :url="destroy.url(client.id)"
+                                    :confirm-message="`¿Eliminar a ${client.name}? También se eliminarán sus contratos.`"
+                                />
+                            </div>
                         </td>
                     </tr>
                 </tbody>

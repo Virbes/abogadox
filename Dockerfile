@@ -19,7 +19,9 @@ COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensio
 RUN install-php-extensions pdo_mysql mbstring intl zip gd bcmath pcntl exif opcache
 
 # mariadb-connector-c: plugin caching_sha2_password para que el cliente "mysql" conecte a MySQL 8.4
-RUN apk add --no-cache bash git unzip curl mysql-client mariadb-connector-c
+# libreoffice-writer convierte los contratos .docx a PDF conservando el formato.
+RUN apk add --no-cache bash git unzip curl mysql-client mariadb-connector-c \
+    libreoffice-writer font-liberation font-carlito font-dejavu
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

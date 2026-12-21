@@ -38,7 +38,10 @@ class PublicFormController extends Controller
             return [
                 'name' => $field['name'],
                 'label' => $field['label'],
+                'type' => $field['type'],
                 'sample_text' => $field['sample_text'] ?? null,
+                'male_text' => $field['male_text'] ?? null,
+                'female_text' => $field['female_text'] ?? null,
                 'value' => $value,
             ];
         });
@@ -70,7 +73,7 @@ class PublicFormController extends Controller
         $validated = $request->validate($rules, $messages);
 
         $contract->update([
-            'data' => $validated['data'],
+            'data' => $contract->template->normalizeSubmittedData($validated['data']),
             'status' => ContractStatus::Completed,
         ]);
 

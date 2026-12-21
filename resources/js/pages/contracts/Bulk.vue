@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import ContractExportButtons from '@/components/ContractExportButtons.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import {
     bulk,
-    download as downloadContract,
     index as contractsIndex,
     show as showContract,
 } from '@/routes/contracts';
@@ -49,12 +56,6 @@ const sampleUrl = computed(() =>
     <div class="flex h-full flex-1 flex-col gap-6 p-4">
         <div>
             <h1 class="text-xl font-semibold">Contratos desde Excel</h1>
-            <p class="text-sm text-muted-foreground">
-                Descarga el archivo de ejemplo, llena una fila por contrato y
-                súbelo. La primera columna es el nombre del cliente. Las demás
-                columnas usan el nombre de cada campo en el formulario. Cada
-                fila válida genera un contrato listo para descargar.
-            </p>
         </div>
 
         <div
@@ -67,19 +68,23 @@ const sampleUrl = computed(() =>
         <div v-else class="max-w-xl space-y-4 rounded-xl border p-4">
             <div class="grid gap-2">
                 <Label for="contract_template_id">Plantilla</Label>
-                <select
-                    id="contract_template_id"
-                    v-model.number="templateId"
-                    class="h-9 rounded-md border bg-background px-3 text-sm"
+                <Select
+                    :model-value="String(templateId)"
+                    @update:model-value="templateId = Number($event)"
                 >
-                    <option
-                        v-for="template in templates"
-                        :key="template.id"
-                        :value="template.id"
-                    >
-                        {{ template.name }}
-                    </option>
-                </select>
+                    <SelectTrigger id="contract_template_id" class="w-full">
+                        <SelectValue placeholder="Elige una plantilla" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem
+                            v-for="template in templates"
+                            :key="template.id"
+                            :value="String(template.id)"
+                        >
+                            {{ template.name }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
 
             <Button v-if="sampleUrl" variant="outline" as-child>
@@ -115,10 +120,7 @@ const sampleUrl = computed(() =>
         </div>
 
         <div v-if="result" class="space-y-4">
-            <div
-                v-if="result.errors.length > 0"
-                class="rounded-xl border p-4"
-            >
+            <div v-if="result.errors.length > 0" class="rounded-xl border p-4">
                 <h2 class="mb-3 font-medium">Filas con error</h2>
                 <ul class="space-y-1 text-sm">
                     <li v-for="error in result.errors" :key="error.row">
@@ -127,15 +129,21 @@ const sampleUrl = computed(() =>
                 </ul>
             </div>
 
-            <div
-                v-if="result.created.length > 0"
-                class="rounded-xl border p-4"
-            >
-                <div class="mb-3 flex items-center justify-between gap-3">
+            <div v-if="result.created.length > 0" class="rounded-xl border p-4">
+                <div
+                    class="mb-3 flex flex-wrap items-center justify-between gap-3"
+                >
                     <h2 class="font-medium">Contratos generados</h2>
-                    <Button variant="outline" as-child>
-                        <a :href="zip.url()">Descargar ZIP</a>
-                    </Button>
+                    <div class="flex flex-wrap gap-2">
+                        <Button variant="outline" as-child>
+                            <a :href="zip.url()">ZIP Word</a>
+                        </Button>
+                        <Button variant="outline" as-child>
+                            <a :href="zip.url({ query: { format: 'pdf' } })">
+                                ZIP PDF
+                            </a>
+                        </Button>
+                    </div>
                 </div>
                 <ul class="space-y-2 text-sm">
                     <li
@@ -149,12 +157,10 @@ const sampleUrl = computed(() =>
                         >
                             {{ contract.client_name }}
                         </Link>
-                        <a
-                            :href="downloadContract.url(contract.id)"
-                            class="underline"
-                        >
-                            Descargar .docx
-                        </a>
+                        <ContractExportButtons
+                            :contract-id="contract.id"
+                            size="sm"
+                        />
                     </li>
                 </ul>
             </div>

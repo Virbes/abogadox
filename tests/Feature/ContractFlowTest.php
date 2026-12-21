@@ -28,6 +28,8 @@ class ContractFlowTest extends TestCase
         $this->get(route('clients.index'))->assertRedirect(route('login'));
         $this->get(route('contracts.index'))->assertRedirect(route('login'));
         $this->get(route('templates.index'))->assertRedirect(route('login'));
+        $this->get(route('templates.show', ContractTemplate::factory()->create()))
+            ->assertRedirect(route('login'));
         $this->put(route('contracts.update', $contract), [
             'data' => ['client_name' => 'Ana'],
         ])->assertRedirect(route('login'));
@@ -51,15 +53,15 @@ class ContractFlowTest extends TestCase
             true,
         );
 
-        $this->actingAs($user)
+        $store = $this->actingAs($user)
             ->post(route('templates.store'), [
                 'name' => 'Arrendamiento',
                 'file' => $file,
-            ])
-            ->assertRedirect(route('templates.index'));
+            ]);
 
         $template = ContractTemplate::query()->first();
         $this->assertNotNull($template);
+        $store->assertRedirect(route('templates.show', $template));
         $this->assertSame(['client_name', 'start_date', 'monthly_rent'], $template->fieldNames());
 
         $this->actingAs($user)
@@ -159,11 +161,12 @@ class ContractFlowTest extends TestCase
                 : ['action' => 'fixed'];
         }
 
-        $this->actingAs($user)
-            ->post(route('templates.confirm', $draft), ['decisions' => $decisions])
-            ->assertRedirect(route('templates.index'));
+        $confirm = $this->actingAs($user)
+            ->post(route('templates.confirm', $draft), ['decisions' => $decisions]);
 
         $template = ContractTemplate::query()->first();
+        $this->assertNotNull($template);
+        $confirm->assertRedirect(route('templates.show', $template));
         $client = Client::factory()->create(['name' => 'Luis Mora']);
 
         $this->actingAs($user)
