@@ -311,7 +311,10 @@ cp ~/apps/abogadox/docker/edge/abogadox.caddy ~/edge/sites/abogadox.caddy
 
 cd ~/edge
 # 1) Validar sin tocar el proxy en marcha (debe decir: Valid configuration)
-docker run --rm -v "$PWD/Caddyfile":/etc/caddy/Caddyfile:ro -v "$PWD/sites":/etc/caddy/sites:ro \
+cd ~/edge
+docker run --rm \
+  -v "$PWD/Caddyfile":/etc/caddy/Caddyfile:ro \
+  -v "$PWD/sites":/etc/caddy/sites:ro \
   caddy:2 caddy validate --config /etc/caddy/Caddyfile
 # 2) Recargar sin cortar conexiones
 docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
