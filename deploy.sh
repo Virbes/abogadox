@@ -18,7 +18,7 @@ main() {
   [ -f .env ] || { echo "✗ Falta .env (cp .env.production.example .env)"; exit 1; }
   grep -qE '^APP_KEY=base64:' .env || { echo "✗ APP_KEY vacío en .env (ver docs/deploy.md)"; exit 1; }
 
-  step "1/7 Verificando red 'edge' compartida con Caddy..."
+  step "1/7 Verificando red 'edge' compartida con el proxy..."
   docker network inspect edge > /dev/null 2>&1 || docker network create edge
 
   step "2/7 Respaldo previo de la BD..."

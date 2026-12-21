@@ -6,14 +6,12 @@ SHELL := /bin/bash
 
 COMPOSE_DEV  := docker compose
 COMPOSE_PROD := docker compose -f docker-compose.prod.yml
-COMPOSE_EDGE := docker compose -f docker-compose.edge.yml
 
 .PHONY: help \
 	setup up down start stop build rebuild restart logs ps shell artisan composer npm \
 	migrate fresh seed test tinker db-check storage-link \
 	prod-up prod-down prod-build prod-restart prod-logs prod-ps prod-shell prod-artisan \
-	prod-migrate prod-optimize prod-db-shell prod-deploy prod-backup prod-restore prod-backups \
-	edge-network edge-up edge-down edge-reload edge-logs edge-validate
+	prod-migrate prod-optimize prod-db-shell prod-deploy prod-backup prod-restore prod-backups
 
 ##@ Ayuda
 
@@ -146,23 +144,3 @@ prod-restore: ## Restaurar BD (uso: make prod-restore FILE=~/backups/abogadox/ab
 	@read -p "⚠️  Esto SOBRESCRIBE la BD de producción con $(FILE). Escribe 'si' para continuar: " ok; [ "$$ok" = "si" ]
 	gunzip -c "$(FILE)" | $(COMPOSE_PROD) exec -T db sh -c 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -uroot'
 	@echo "✅ BD restaurada"
-
-##@ Edge (Caddy único del VPS — docker-compose.edge.yml)
-
-edge-network: ## Crear la red compartida "edge" (una sola vez)
-	@docker network inspect edge > /dev/null 2>&1 && echo "red edge ya existe" || docker network create edge
-
-edge-up: edge-network ## Levantar Caddy (80/443)
-	$(COMPOSE_EDGE) up -d
-
-edge-down: ## Detener Caddy (⚠️ deja sin web a TODOS los sitios del VPS)
-	$(COMPOSE_EDGE) down
-
-edge-validate: ## Validar sintaxis del Caddyfile
-	$(COMPOSE_EDGE) exec caddy caddy validate --config /etc/caddy/Caddyfile
-
-edge-reload: ## Recargar Caddyfile sin cortar conexiones
-	$(COMPOSE_EDGE) exec caddy caddy reload --config /etc/caddy/Caddyfile
-
-edge-logs: ## Logs de Caddy
-	$(COMPOSE_EDGE) logs -f --tail=200

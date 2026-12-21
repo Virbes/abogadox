@@ -1,20 +1,21 @@
 # Abogadox — Despliegue en producción (VPS Contabo + Cloudflare)
 
-> **Destino:** `https://abogadox.sureon.mx` (subdominio de `sureon.mx`), en el mismo VPS donde ya corre **sureon**.
-> Si eliges otro subdominio, reemplaza `abogadox.sureon.mx` en: `Caddyfile`, `APP_URL` del `.env` y el registro DNS.
+> **Destino:** `https://abogadox.sureon.mx`, en un VPS que ya aloja otras aplicaciones con Docker.
+> Si eliges otro subdominio, reemplaza `abogadox.sureon.mx` en: `docker/edge/abogadox.caddy`, `APP_URL` del `.env` y el registro DNS.
+> **Esta app es independiente:** tiene su propio compose y su propia BD, y no toca a las demás aplicaciones del VPS.
 
 ---
 
 ## Índice
 
-1. [Arquitectura y qué cambia en el VPS](#1-arquitectura-y-qué-cambia-en-el-vps)
+1. [Arquitectura](#1-arquitectura)
 2. [Datos que necesitas a la mano](#2-datos-que-necesitas-a-la-mano)
-3. [Cloudflare: crear el subdominio](#3-cloudflare-crear-el-subdominio)
+3. [Requisito: proxy compartido y subdominio](#3-requisito-proxy-compartido-y-subdominio)
 4. [VPS: preparación (una sola vez)](#4-vps-preparación-una-sola-vez)
 5. [Repositorio y llave de despliegue](#5-repositorio-y-llave-de-despliegue)
 6. [Clonar y configurar el `.env`](#6-clonar-y-configurar-el-env)
-7. [Primer despliegue de abogadox](#7-primer-despliegue-de-abogadox)
-8. [Migrar Caddy de sureon a un "edge" compartido (una sola vez)](#8-migrar-caddy-de-sureon-a-un-edge-compartido-una-sola-vez)
+7. [Primer despliegue](#7-primer-despliegue)
+8. [Publicar el sitio en el proxy](#8-publicar-el-sitio-en-el-proxy)
 9. [Verificación](#9-verificación)
 10. [Respaldos](#10-respaldos)
 11. [Despliegues siguientes](#11-despliegues-siguientes)
@@ -24,41 +25,32 @@
 
 ---
 
-## 1. Arquitectura y qué cambia en el VPS
-
-### Hoy
+## 1. Arquitectura
 
 ```
-Cloudflare (sureon.mx) ─► VPS :80/:443 ─► [ caddy  ]  ← vive DENTRO del compose de sureon
-                                          [ app    ]  sureon (8080)
-                                          [ db     ]
-```
-
-El Caddy de sureon **ocupa los puertos 80/443**. Un segundo proyecto no puede publicar esos mismos puertos,
-así que el Caddyfile no es lo único que cambia: hace falta **un solo Caddy para todo el VPS**.
-
-### Después
-
-```
-                      ┌──────────────── red Docker "edge" (compartida) ────────────────┐
-Cloudflare            │                                                               │
- sureon.mx ──────┐    │                    ┌─► sureon-app:8080   (stack de sureon)    │
-                 ├─► VPS :80/:443 ─► [ Caddy "edge" ]                                  │
- abogadox.sureon.mx ┘ │                    └─► abogadox-web:80  (stack abogadox-prod) │
-                      └───────────────────────────────────────────────────────────────┘
-
-Stack abogadox-prod (red interna, sin puertos públicos):
+Cloudflare ─► VPS :80/:443 ─► [ proxy del VPS (Caddy) ] ─► abogadox-web:80
+                                    red Docker "edge"          │
+                                                               ▼
+Stack "abogadox-prod" (red interna, sin puertos públicos):
   web (Nginx: estáticos + /storage) ─► app (PHP-FPM 8.3) ─► db (MySQL 8.4, volumen db_data)
                                        queue · scheduler
 ```
 
-| Pieza | Dónde vive | Notas |
-|---|---|---|
-| **Caddy "edge"** | `docker-compose.edge.yml` + `Caddyfile` (en este repo) | Proyecto Compose independiente llamado `edge`. Bajar/reiniciar abogadox o sureon **no** lo afecta. HTTPS automático (Let's Encrypt). |
-| **web** | Imagen `abogadox/web` (Nginx) | Sirve `public/` (incluye `build/` de Vite, compilado dentro de la imagen) y `/storage`. |
-| **app / queue / scheduler** | Imagen `abogadox/app` | Mismo código; cada contenedor regenera las cachés de Laravel al arrancar. |
-| **db** | `mysql:8.4` | Volumen `db_data`. Solo escucha en la red interna y en `127.0.0.1:33061` del VPS (para túnel SSH). |
-| **storage** | Volumen `storage` | Archivos subidos, logs. Lo comparten app (rw) y web (ro). |
+**Contrato con el proxy del VPS** (lo único que esta app necesita del exterior):
+
+| Requisito | Valor en esta app |
+|---|---|
+| Red Docker compartida | `edge` (externa; `deploy.sh` la crea si no existe) |
+| Servicio que recibe tráfico | `web`, con alias único `abogadox-web` (puerto 80) |
+| Registro del sitio | `docker/edge/abogadox.caddy` → se copia a la carpeta `sites/` del proxy |
+| Puertos públicos publicados por esta app | **ninguno** (el proxy es el único dueño de 80/443) |
+
+| Pieza | Notas |
+|---|---|
+| **web** | Imagen `abogadox/web` (Nginx). Sirve `public/` (incluye `build/` de Vite, compilado en la imagen) y `/storage`. |
+| **app / queue / scheduler** | Imagen `abogadox/app`; cada contenedor regenera las cachés de Laravel al arrancar. |
+| **db** | `mysql:8.4`, volumen `db_data`. Solo en la red interna y en `127.0.0.1:33061` del VPS (túnel SSH). |
+| **storage** | Volumen `storage`: archivos subidos y logs. app (rw) y web (ro). |
 
 ---
 
@@ -67,58 +59,90 @@ Stack abogadox-prod (red interna, sin puertos públicos):
 | Dato | Ejemplo |
 |---|---|
 | IP pública del VPS | `203.0.113.10` |
-| Usuario SSH del VPS | `deploy` (o el que uses hoy para sureon) |
+| Usuario SSH del VPS | `deploy` |
 | Subdominio | `abogadox.sureon.mx` |
-| Correo para Let's Encrypt | el tuyo (va en el `Caddyfile`) |
-| URL del repo Git | `git@github.com:TU_USUARIO/abogadox.git` |
-| Carpeta de sureon en el VPS | `~/apps/lonas-del-sureste` (según su `backup.sh`) |
+| Carpeta del proxy compartido en el VPS | `~/edge` |
+| URL del repo Git | `git@github.com:Virbes/abogadox.git` |
 
-> ⚠️ Este proyecto **todavía no es un repositorio Git**. El despliegue usa `git pull`, así que primero:
-> ```bash
-> cd ~/projects/abogadox
-> git init -b main && git add . && git commit -m "Proyecto inicial con Docker"
-> git remote add origin git@github.com:TU_USUARIO/abogadox.git   # repo PRIVADO
-> git push -u origin main
-> ```
-> `.env` está en `.gitignore`: nunca se sube.
+> `.env` está en `.gitignore`: nunca se sube. El repo es **privado**; el VPS lo lee con una llave de solo lectura (sección 5).
 
 ---
 
-## 3. Cloudflare: crear el subdominio
+## 3. Requisito: proxy compartido y subdominio
 
-1. Cloudflare → selecciona **sureon.mx** → **DNS → Records → Add record**:
+### 3.1 El VPS debe tener el proxy compartido corriendo
 
-   | Type | Name | IPv4 address | Proxy status | TTL |
-   |---|---|---|---|---|
-   | `A` | `abogadox` | IP del VPS | **DNS only (nube gris)** al inicio | Auto |
+```bash
+docker ps --format '{{.Names}}' | grep -i caddy     # un único Caddy (p. ej. edge-caddy-1)
+docker network inspect edge > /dev/null && echo "red edge OK"
+ls ~/edge/sites                                     # carpeta donde cada app deja su archivo .caddy
+```
 
-2. **¿Nube gris o naranja?** Usa la **misma** configuración que ya tiene `sureon.mx`:
-   - Mira en **SSL/TLS → Overview** el modo de cifrado. Si usas la nube naranja (proxy), debe ser
-     **Full (strict)**. ⚠️ Con **Flexible** obtendrás `ERR_TOO_MANY_REDIRECTS`.
-   - Recomendación: crea el registro en **gris**, despliega, confirma que Caddy obtuvo el certificado
-     (sección 9) y después, si quieres CDN/protección de Cloudflare, cámbialo a **naranja**.
-   - El certificado gratuito de Cloudflare (*Universal SSL*) ya cubre `*.sureon.mx`, así que `abogadox.sureon.mx`
-     funciona con el proxy sin configurar nada más.
-3. Verifica la propagación (desde WSL o el VPS):
+Si **no** existe (VPS nuevo), crea uno mínimo una sola vez (lo comparten todas las apps del VPS):
 
-   ```bash
-   dig +short abogadox.sureon.mx
-   ```
+```bash
+docker network create edge
+mkdir -p ~/edge/sites && cd ~/edge
 
-   **Esperado:** la IP del VPS (en gris) o IPs de Cloudflare (en naranja).
+printf '{\n    email TU_CORREO_REAL\n}\n\nimport /etc/caddy/sites/*.caddy\n' > Caddyfile
+
+cat > docker-compose.yml <<'YAML'
+name: edge
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+networks:
+  edge:
+    external: true
+volumes:
+  caddy_data:
+  caddy_config:
+YAML
+
+docker compose up -d
+```
+
+> ⚠️ Si otro Caddy ya ocupa 80/443 **dentro del compose de otra aplicación**, este sitio no se puede publicar
+> hasta que ese Caddy se migre a un proxy compartido. **No levantes un segundo Caddy**: los puertos chocan.
+
+### 3.2 Cloudflare: crear el subdominio
+
+Cloudflare → tu dominio → **DNS → Records → Add record**:
+
+| Type | Name | IPv4 address | Proxy status | TTL |
+|---|---|---|---|---|
+| `A` | `abogadox` | IP del VPS | **DNS only (nube gris)** al inicio | Auto |
+
+- Usa la **misma** configuración de proxy que ya tiene el dominio raíz. Con nube naranja, **SSL/TLS** debe estar en
+  **Full (strict)**: con *Flexible* obtendrás `ERR_TOO_MANY_REDIRECTS`.
+- Recomendado: crea el registro en **gris**, despliega, confirma que el proxy obtuvo el certificado (sección 9) y
+  después cámbialo a **naranja** si quieres CDN/protección.
+- El *Universal SSL* de Cloudflare cubre `*.sureon.mx`: el subdominio funciona con el proxy sin configurar nada más.
+
+```bash
+dig +short abogadox.sureon.mx     # gris: IP del VPS · naranja: IPs de Cloudflare
+```
 
 ---
 
 ## 4. VPS: preparación (una sola vez)
 
-> Si sureon ya corre con Docker en el VPS, la mayoría de esto ya está hecho: solo **verifica**.
+> Si el VPS ya corre otras apps con Docker, la mayoría de esto está hecho: solo **verifica**.
 
 ```bash
 ssh deploy@IP_DEL_VPS
 
 docker --version && docker compose version     # Docker Engine + Compose v2
 groups | grep -q docker && echo "OK: usuario en grupo docker"
-free -h                                         # RAM libre: el nuevo MySQL usa ~400–500 MB
+free -h                                         # RAM libre: el MySQL de esta app usa ~400–500 MB
 df -h /                                         # espacio en disco
 ```
 
@@ -138,10 +162,10 @@ sudo ufw allow 443/udp      # HTTP/3
 sudo ufw enable
 ```
 
-> 🔐 Docker publica puertos saltándose `ufw`. Por eso ningún servicio de abogadox publica puertos a internet:
-> solo Caddy (80/443) y MySQL **únicamente en `127.0.0.1`**.
+> 🔐 Docker publica puertos saltándose `ufw`. Por eso esta app no publica puertos a internet:
+> MySQL solo escucha en `127.0.0.1`.
 
-> 💡 Si el VPS tiene poca RAM (≤ 4 GB) y no tiene swap: `sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab`
+> 💡 Con poca RAM (≤ 4 GB) y sin swap: `sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab`
 
 ---
 
@@ -157,19 +181,19 @@ cat ~/.ssh/abogadox_deploy.pub
 GitHub → repo **abogadox** → *Settings → Deploy keys → Add deploy key* → pega la llave (sin marcar *write access*).
 
 ```bash
-cat >> ~/.ssh/config <<'EOF'
+cat >> ~/.ssh/config <<'CFG'
 
 Host github-abogadox
     HostName github.com
     User git
     IdentityFile ~/.ssh/abogadox_deploy
     IdentitiesOnly yes
-EOF
+CFG
 
 ssh -T github-abogadox
 ```
 
-**Esperado:** `Hi TU_USUARIO/abogadox! You've successfully authenticated...`
+**Esperado:** `Hi Virbes/abogadox! You've successfully authenticated...`
 
 ---
 
@@ -177,7 +201,7 @@ ssh -T github-abogadox
 
 ```bash
 mkdir -p ~/apps && cd ~/apps
-git clone github-abogadox:TU_USUARIO/abogadox.git abogadox
+git clone github-abogadox:Virbes/abogadox.git abogadox
 cd abogadox
 
 cp .env.production.example .env
@@ -202,8 +226,9 @@ nano .env     # revisa APP_URL, MAIL_*, etc.
 | `APP_URL` | `https://abogadox.sureon.mx` |
 | `APP_ENV` / `APP_DEBUG` | `production` / `false` |
 | `DB_HOST` | `db` (el contenedor; **no** cambiar) |
+| `DB_DATABASE` / `DB_USERNAME` | `abogadox` / `abogadox` |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD` | generadas arriba. ⚠️ Sin `$`: Docker Compose lo interpreta. |
-| `SESSION_DOMAIN` | `null` → las cookies son solo de `abogadox.sureon.mx` (no se mezclan con sureon). |
+| `SESSION_DOMAIN` | `null` → las cookies son solo de `abogadox.sureon.mx` (no se comparten con otros subdominios). |
 
 > 🔐 **Guarda una copia de `.env` fuera del VPS** (gestor de contraseñas). Sin `APP_KEY` no se pueden
 > descifrar datos cifrados ni sesiones; sin `DB_ROOT_PASSWORD` no podrás respaldar.
@@ -223,17 +248,16 @@ Después, `deploy.sh` corre `php artisan migrate --force` y crea las tablas. La 
 `abogadox`, no con `root`.
 
 > ⚠️ En producción **no** pongas `DB_USERNAME=root`: la imagen de MySQL se niega a arrancar
-> (`MYSQL_USER` es para un usuario normal) y además no es seguro. `root` en local (sin contraseña) y un usuario
-> propio en producción es justo la configuración prevista: cada entorno tiene su propio `.env`.
+> (`MYSQL_USER` es para un usuario normal) y además no es seguro. `root` en local y un usuario propio en
+> producción es la configuración prevista: cada entorno tiene su propio `.env`.
 
-> ⚠️ Todo esto ocurre **solo la primera vez**, cuando el volumen `db_data` está vacío. En los deploys siguientes
-> MySQL ignora esas variables y conserva los datos. Por eso, si después cambias `DB_PASSWORD` en el `.env`,
-> también tienes que cambiarla dentro de MySQL:
-> `make prod-db-shell` → `ALTER USER 'abogadox'@'%' IDENTIFIED BY 'nueva';` y luego `make prod-restart`.
+> ⚠️ Esto ocurre **solo la primera vez**, con el volumen `db_data` vacío. En los deploys siguientes MySQL
+> ignora esas variables y conserva los datos. Si después cambias `DB_PASSWORD` en el `.env`, también tienes que
+> cambiarla dentro de MySQL: `make prod-db-shell` → `ALTER USER 'abogadox'@'%' IDENTIFIED BY 'nueva';` y luego `make prod-restart`.
 
 ---
 
-## 7. Primer despliegue de abogadox
+## 7. Primer despliegue
 
 ```bash
 cd ~/apps/abogadox
@@ -266,7 +290,7 @@ abogadox-prod-web-1            web         Up
 ✅ Despliegue terminado — abc1234 Mensaje del último commit
 ```
 
-Prueba interna (antes de tocar Caddy):
+Prueba interna (antes de publicar el sitio en el proxy):
 
 ```bash
 docker run --rm --network edge curlimages/curl -s -o /dev/null -w "%{http_code}\n" http://abogadox-web/up
@@ -274,105 +298,30 @@ docker run --rm --network edge curlimages/curl -s -o /dev/null -w "%{http_code}\
 
 **Esperado:** `200`.
 
-Crear el primer usuario (si aplica):
-
-```bash
-make prod-artisan CMD="tinker"
-```
+Crear el primer usuario (si aplica): `make prod-artisan CMD="tinker"`.
 
 ---
 
-## 8. Migrar Caddy de sureon a un "edge" compartido (una sola vez)
+## 8. Publicar el sitio en el proxy
 
-Objetivo: sacar el Caddy del compose de sureon y usar el Caddy de `docker-compose.edge.yml`, que atiende
-**ambos** dominios. Corte estimado de sureon: unos segundos.
-
-### 8.1 Respaldar la configuración actual de sureon
+Con la app corriendo (sección 7) y el DNS apuntando al VPS:
 
 ```bash
-cd ~/apps/lonas-del-sureste
-cp docker-compose.prod.yml docker-compose.prod.yml.bak
-cp Caddyfile Caddyfile.bak
-docker compose -f docker-compose.prod.yml ps      # anota cómo está hoy
+cp ~/apps/abogadox/docker/edge/abogadox.caddy ~/edge/sites/abogadox.caddy
+
+cd ~/edge
+# 1) Validar sin tocar el proxy en marcha (debe decir: Valid configuration)
+docker run --rm -v "$PWD/Caddyfile":/etc/caddy/Caddyfile:ro -v "$PWD/sites":/etc/caddy/sites:ro \
+  caddy:2 caddy validate --config /etc/caddy/Caddyfile
+# 2) Recargar sin cortar conexiones
+docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+# 3) Ver la emisión del certificado ("certificate obtained successfully")
+docker compose logs -f --tail=50 caddy
 ```
 
-### 8.2 Editar `docker-compose.prod.yml` de sureon
-
-1. **Elimina** el servicio `caddy` completo (y, en `volumes:`, `caddy_data` y `caddy_config`).
-2. Conecta el servicio `app` a la red `edge` con el alias `sureon-app`:
-
-```yaml
-services:
-  app:
-    # ... (todo lo que ya tiene)
-    networks:
-      internal:
-      edge:
-        aliases:
-          - sureon-app      # el Caddyfile del edge apunta a sureon-app:8080
-
-  # ... queue y db se quedan igual (solo en "internal")
-
-networks:
-  internal:
-  edge:
-    external: true
-```
-
-> ¿Por qué un alias? Ambos proyectos tienen un servicio llamado `app`. En la red compartida, Caddy
-> necesita nombres **únicos**: `sureon-app` y `abogadox-web`.
-
-Valida:
-
-```bash
-docker compose -f docker-compose.prod.yml config -q && echo OK
-```
-
-### 8.3 Ajustar el `Caddyfile` del edge (en abogadox)
-
-```bash
-cd ~/apps/abogadox
-nano Caddyfile
-```
-
-- Cambia `email tu-correo-real@ejemplo.com` por tu correo.
-- Confirma que los bloques `sureon.mx` / `www.sureon.mx` coinciden con el Caddyfile actual de sureon
-  (si sureon tenía headers u otras directivas, cópialas aquí).
-
-> 💡 Recomendado: haz estos cambios en tu equipo, commit y `git pull` en el VPS, para que el Caddyfile quede versionado.
-
-### 8.4 (Opcional) Reusar los certificados actuales
-
-Evita volver a pedir certificados a Let's Encrypt (no es obligatorio; Caddy los obtiene solo en segundos):
-
-```bash
-docker volume ls | grep caddy_data        # p. ej. lonas-del-sureste_caddy_data
-docker volume create edge_caddy_data
-docker run --rm -v lonas-del-sureste_caddy_data:/from:ro -v edge_caddy_data:/to alpine cp -a /from/. /to/
-```
-
-### 8.5 Hacer el cambio (aquí ocurre el corte de segundos)
-
-```bash
-# 1) sureon: quitar su Caddy (orphan) y recrear app dentro de la red edge
-cd ~/apps/lonas-del-sureste
-docker compose -f docker-compose.prod.yml up -d --remove-orphans
-
-# 2) abogadox: levantar el Caddy edge (toma los puertos 80/443)
-cd ~/apps/abogadox
-make edge-up            # = docker network create edge (si falta) + docker compose -f docker-compose.edge.yml up -d
-make edge-logs          # verás "certificate obtained successfully" para cada dominio
-```
-
-### 8.6 Agregar más proyectos en el futuro
-
-1. Conecta el servicio web del nuevo proyecto a la red `edge` con un alias único.
-2. Agrega su bloque al `Caddyfile`.
-3. `make edge-validate && make edge-reload` (sin cortar conexiones).
-
-> **Alternativa rápida (no recomendada a largo plazo):** dejar el Caddy dentro de sureon, conectarlo a la red
-> `edge` y agregar ahí el bloque de `abogadox.sureon.mx`. Funciona, pero el ruteo de abogadox quedaría
-> dependiendo del repo y de los reinicios de sureon.
+- Solo se **agrega** el archivo de este sitio: no se edita nada de otras aplicaciones y el proxy **no se reinicia**.
+- Si cambias `docker/edge/abogadox.caddy` en el repo, vuelve a copiarlo y a recargar.
+- Para retirar el sitio: borra `~/edge/sites/abogadox.caddy` y recarga.
 
 ---
 
@@ -380,7 +329,6 @@ make edge-logs          # verás "certificate obtained successfully" para cada d
 
 ```bash
 curl -I https://abogadox.sureon.mx            # HTTP/2 200 (o 302 a /login)
-curl -I https://sureon.mx                     # sureon sigue funcionando
 curl -s https://abogadox.sureon.mx/up         # 200 + página de salud
 make prod-ps
 make prod-artisan CMD="about"                 # Environment: production, Debug: OFF, cachés: CACHED
@@ -461,17 +409,9 @@ SKIP_BACKUP=1 ./deploy.sh        # sin respaldo previo
 BRANCH=develop ./deploy.sh       # otra rama
 ```
 
-Si **solo** cambiaste el `.env` (sin código nuevo):
+Si **solo** cambiaste el `.env` (sin código nuevo): `make prod-restart` (recrea app/queue/scheduler/web y regenera cachés).
 
-```bash
-make prod-restart                # recrea app/queue/scheduler/web y regenera cachés
-```
-
-Si cambiaste el `Caddyfile`:
-
-```bash
-git pull && make edge-validate && make edge-reload
-```
+Si cambiaste `docker/edge/abogadox.caddy`: `git pull`, vuelve a copiarlo a `~/edge/sites/` y recarga el proxy (sección 8).
 
 ---
 
@@ -490,7 +430,6 @@ git pull && make edge-validate && make edge-reload
 | Detener (conserva datos) | `make prod-down` | `... down` |
 | Levantar | `make prod-up` | `... up -d --wait` |
 | Respaldo / restaurar | `make prod-backup` / `make prod-restore FILE=...` | `./backup.sh` |
-| Caddy: logs / recargar | `make edge-logs` / `make edge-reload` | `docker compose -f docker-compose.edge.yml ...` |
 
 **Conectarte a MySQL desde tu equipo** (TablePlus, Workbench, DBeaver) con túnel SSH:
 
@@ -505,12 +444,12 @@ ssh -N -L 3307:127.0.0.1:33061 deploy@IP_DEL_VPS
 
 | Síntoma | Causa / solución |
 |---|---|
-| `502 Bad Gateway` en abogadox | `web` no está corriendo o no está en la red `edge`. `make prod-ps`; `docker network inspect edge` debe listar `abogadox-prod-web-1`. |
-| `502` en sureon tras la migración | Falta `edge` + alias `sureon-app` en el `app` de sureon, o el puerto no es `8080`. Revisa 8.2. |
-| `Bind for 0.0.0.0:80 failed: port is already allocated` al hacer `make edge-up` | El Caddy viejo de sureon sigue corriendo: `docker ps | grep caddy` y repite 8.5 paso 1. |
+| `502 Bad Gateway` | `web` no está corriendo o no está en la red `edge` con alias `abogadox-web`. `make prod-ps`; `docker network inspect edge` debe listar `abogadox-prod-web-1`. |
+| `network edge declared as external, but could not be found` | `docker network create edge` (o ejecuta `./deploy.sh`, que la crea). |
+| El sitio no responde por HTTPS tras desplegar | Falta publicarlo en el proxy (sección 8) o recargarlo. |
 | `ERR_TOO_MANY_REDIRECTS` | Cloudflare en modo **Flexible**. Cámbialo a **Full (strict)**. |
-| Caddy no obtiene certificado | El DNS aún no apunta al VPS (`dig`), puertos 80/443 cerrados en `ufw`/Contabo, o proxy naranja + "Always Use HTTPS" durante la primera emisión: ponlo en gris, espera el certificado y vuelve a naranja. |
-| Links/assets con `http://` (mixed content) | `APP_URL` debe ser `https://...`. Laravel confía en los proxies (`bootstrap/app.php`); luego `make prod-restart`. |
+| El proxy no obtiene certificado | Mira sus logs (`docker compose logs caddy` en `~/edge`). Causas: DNS aún no apunta al VPS (`dig`), puertos 80/443 cerrados en `ufw`/Contabo, o proxy naranja + "Always Use HTTPS" durante la primera emisión: ponlo en gris, espera el certificado y vuelve a naranja. |
+| Links/assets con `http://` (mixed content) | `APP_URL` debe ser `https://...`. Laravel confía en el proxy (`bootstrap/app.php`); luego `make prod-restart`. |
 | `419 Page Expired` al iniciar sesión | `SESSION_DOMAIN`/`APP_URL` incorrectos o `SESSION_SECURE_COOKIE=true` accediendo por `http`. |
 | Cambié el `.env` y no se refleja | Las cachés de config se generan al arrancar: `make prod-restart`. |
 | `SQLSTATE[HY000] [1045] Access denied` | Cambiaste `DB_PASSWORD` después de crear el volumen (ver nota en sección 6). |
@@ -540,3 +479,5 @@ make prod-restore FILE=~/backups/abogadox/abogadox-db-<el-más-reciente>.sql.gz
 ```
 
 Para volver a la rama normal después: `git checkout main` y el siguiente `./deploy.sh`.
+
+**Sacar el sitio del aire** sin tocar los datos: borra `~/edge/sites/abogadox.caddy`, recarga el proxy (sección 8) y `make prod-down`.
