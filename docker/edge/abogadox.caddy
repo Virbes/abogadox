@@ -1,0 +1,17 @@
+# Sitio de abogadox para el proxy inverso compartido del VPS.
+# Se copia a <proxy>/sites/abogadox.caddy (ver docs/deploy.md, sección 3).
+# Requiere que el contenedor "web" esté en la red "edge" con el alias "abogadox-web".
+
+abogadox.sureon.mx {
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    reverse_proxy abogadox-web:80
+}

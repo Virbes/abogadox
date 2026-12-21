@@ -1,9 +1,10 @@
-# PRODUCCIÓN — abogadox (subdominio de sureon.mx)
+# PRODUCCIÓN — abogadox (https://abogadox.sureon.mx)
 #
-#   Internet ─► Caddy (stack "edge", 80/443) ─► web (Nginx) ─► app (PHP-FPM) ─► db (MySQL 8.4)
-#                                                           └─► queue / scheduler
+#   Internet ─► proxy del VPS (80/443, red "edge") ─► web (Nginx) ─► app (PHP-FPM) ─► db (MySQL 8.4)
+#                                                                  └─► queue / scheduler
 #
-# Ningún servicio publica puertos a internet: solo Caddy (docker-compose.edge.yml).
+# Este stack NO lleva Caddy ni publica 80/443: el proxy es compartido y vive fuera de este repo.
+# Solo "web" se une a la red "edge" (alias abogadox-web). Ver docs/deploy.md.
 name: abogadox-prod
 
 x-app-common: &app-common
@@ -59,7 +60,7 @@ services:
       internal:
       edge:
         aliases:
-          - abogadox-web                     # Caddy hace reverse_proxy a abogadox-web:80
+          - abogadox-web                     # el proxy hace reverse_proxy a abogadox-web:80
 
   db:
     image: mysql:8.4
@@ -89,7 +90,7 @@ services:
 networks:
   internal:
   edge:
-    external: true      # Red compartida con Caddy (se crea con: make edge-network)
+    external: true      # Red compartida con el proxy del VPS (la crea el proxy o deploy.sh)
 
 volumes:
   db_data:              # ⚠️ Datos de MySQL. NUNCA uses "down -v" en producción.

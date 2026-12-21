@@ -26,7 +26,7 @@ Navegador (Windows)
 | `Dockerfile` | Imagen multi-etapa: `dev` (local), `prod`, `web` (Nginx) y `frontend` (build de Vite). |
 | `docker-compose.yml` | Entorno de **desarrollo** (este documento). |
 | `docker-compose.prod.yml` | Producción (ver `docs/deploy.md`). |
-| `docker-compose.edge.yml` + `Caddyfile` | Caddy del VPS (solo producción). |
+| `docker/edge/abogadox.caddy` | Registro del sitio en el proxy del VPS (solo producción). |
 | `docker/php/dev-entrypoint.sh` | Instala `vendor/` y `node_modules/` si faltan al arrancar. |
 | `docker/php/php-common.ini` | Límites de PHP (memoria, uploads 50 MB, zona horaria). |
 | `Makefile` | Atajos: `make help` lista todo. |
